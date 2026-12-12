@@ -104,6 +104,37 @@ class BackupData {
           day.compareTo(term.endDay) <= 0;
     }
 
+    require(
+      subjects
+              .map((s) => '${s.semesterId}/${s.code.trim().toUpperCase()}')
+              .toSet()
+              .length ==
+          subjects.length,
+    );
+    require(lectures.map((l) => l.id).toSet().length == lectures.length);
+    require(
+      lectures
+              .map(
+                (l) =>
+                    '${l.subjectId}/${l.day}/${l.startMinute}/${l.endMinute}',
+              )
+              .toSet()
+              .length ==
+          lectures.length,
+    );
+    final recurring = lectures.where((l) => l.slotId != null).toList();
+    require(
+      recurring.map((l) => '${l.slotId}/${l.day}').toSet().length ==
+          recurring.length,
+    );
+    require(
+      holidays.map((h) => h.id).toSet().length == holidays.length &&
+          holidays.map((h) => '${h.semesterId}/${h.day}').toSet().length ==
+              holidays.length,
+    );
+    require(
+      preferences.map((p) => p.subjectId).toSet().length == preferences.length,
+    );
     for (final t in terms) {
       validateTerm(t.startDay, t.endDay);
       require(t.id > 0 && t.title.trim().isNotEmpty);

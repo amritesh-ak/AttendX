@@ -8,7 +8,7 @@
 
 AttendX makes daily attendance tracking quick and turns subject-wise attendance records into actionable decisions. It is being developed for students at IIT (BHU), Varanasi, with an emphasis on accurate calculations, minimal input and local data ownership.
 
-**Current milestone:** v1.4.0 release candidate — core app and public demo catalog integration. Production readiness remains subject to build, device and official-data verification.
+**Current milestone:** v1.5.0 development candidate — smarter attendance management and schedule flexibility. Local build, device and official-data verification are still required.
 
 ## Features
 
@@ -20,6 +20,8 @@ AttendX makes daily attendance tracking quick and turns subject-wise attendance 
 - **Offline-first storage:** local SQLite database, backup and restore, no account required.
 - **Reminders:** configurable pre-class, daily pending-attendance and low-attendance notifications, subject to Android delivery restrictions.
 - **Interface:** compact Material 3 dashboard, subject details, timetable and light/dark themes.
+
+See [V1.5 implementation and QA notes](docs/V15_SMART.md) for new features and limitations.
 
 ## Attendance logic
 

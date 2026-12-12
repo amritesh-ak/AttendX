@@ -7,11 +7,13 @@ import '../core/download.dart';
 import '../core/import_data.dart';
 import '../core/providers.dart';
 import 'catalog_picker.dart';
+import '../core/smart_advice.dart';
+import 'smart_widgets.dart';
 import '../core/platform.dart';
 import '../core/repository.dart';
 import '../core/tabular_import.dart';
-import 'branding.dart';
 import 'forms.dart';
+import 'branding.dart';
 import 'feedback.dart';
 import 'product_screens.dart';
 
@@ -155,6 +157,14 @@ class HomeScreen extends ConsumerWidget {
           final pendingToday = todays
               .where((l) => l.status == 'pending')
               .toList();
+          final upcoming = todays
+              .where(
+                (l) =>
+                    l.status != 'cancelled' &&
+                    !hasStarted(l.day, l.startMinute, now),
+              )
+              .toList();
+          final nextId = upcoming.isEmpty ? null : upcoming.first.id;
           final subjects = {for (final s in data.subjects) s.id: s};
           final holiday = data.holidays.where((h) => h.day == today).toList();
           final budgets = data.subjects
@@ -169,280 +179,299 @@ class HomeScreen extends ConsumerWidget {
           final attendance = conducted == 0
               ? null
               : 100.0 * present / conducted;
-          return RefreshIndicator(
-            onRefresh: () => ref.refresh(snapshotProvider.future),
-            child: ListView(
-              key: const PageStorageKey<String>('home-scroll'),
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () => context.push('/setup'),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            term.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        const Icon(Icons.expand_more),
-                      ],
-                    ),
-                  ),
-                ),
-                Text(
-                  MaterialLocalizations.of(context).formatFullDate(now),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _panel(
-                  context,
-                  Row(
-                    children: [
-                      SizedBox(
-                        width: 100,
-                        height: 100,
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            SizedBox.expand(
-                              child: CircularProgressIndicator(
-                                value: (attendance ?? 0) / 100,
-                                strokeWidth: 7,
-                                backgroundColor: colors.surfaceContainerHighest,
-                                strokeCap: StrokeCap.round,
-                              ),
-                            ),
-                            Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                  ),
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      _percent(attendance),
-                                      style: theme.textTheme.titleLarge
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                    ),
-                                  ),
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                  ),
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      'Recorded',
-                                      style: theme.textTheme.labelSmall,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 18),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Attendance overview',
-                              style: theme.textTheme.titleSmall?.copyWith(
+          return PageStorage(
+            bucket: smartPageBucket,
+            child: RefreshIndicator(
+              onRefresh: () => ref.refresh(snapshotProvider.future),
+              child: ListView(
+                key: const PageStorageKey<String>('home-scroll'),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: [
+                  InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => context.push('/setup'),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              term.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleLarge?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            _metric(
-                              context,
-                              'Present / conducted',
-                              '$present / $conducted',
-                            ),
-                            _metric(context, 'Future classes', '$future'),
-                            _metric(
-                              context,
-                              'Subjects',
-                              '${data.subjects.length}',
-                            ),
-                            if (incomplete)
-                              Text(
-                                'Records incomplete',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: colors.onSurfaceVariant,
-                                ),
-                              ),
-                          ],
-                        ),
+                          ),
+                          const Icon(Icons.expand_more),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
-                if (previous.isNotEmpty) ...[
-                  const SizedBox(height: 8),
+                  Text(
+                    MaterialLocalizations.of(context).formatFullDate(now),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   _panel(
                     context,
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    Row(
                       children: [
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.fact_check_outlined,
-                              size: 21,
-                              color: colors.primary,
-                            ),
-                            const SizedBox(width: 9),
-                            Expanded(
-                              child: Text(
-                                '${previous.length} previous lectures pending',
+                        SizedBox(
+                          width: 100,
+                          height: 100,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              SizedBox.expand(
+                                child: CircularProgressIndicator(
+                                  value: (attendance ?? 0) / 100,
+                                  strokeWidth: 7,
+                                  backgroundColor:
+                                      colors.surfaceContainerHighest,
+                                  strokeCap: StrokeCap.round,
+                                ),
+                              ),
+                              Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                    ),
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        _percent(attendance),
+                                        style: theme.textTheme.titleLarge
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                      ),
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                    ),
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        'Recorded',
+                                        style: theme.textTheme.labelSmall,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 18),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Attendance overview',
                                 style: theme.textTheme.titleSmall?.copyWith(
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 2,
-                          children: [
-                            FilledButton(
-                              onPressed: () =>
-                                  markPrevious(context, ref, previous),
-                              child: const Text('Mark previous present'),
-                            ),
-                            TextButton(
-                              onPressed: () => context.push('/pending'),
-                              child: const Text('Review'),
-                            ),
-                          ],
+                              const SizedBox(height: 8),
+                              _metric(
+                                context,
+                                'Present / conducted',
+                                '$present / $conducted',
+                              ),
+                              _metric(context, 'Future classes', '$future'),
+                              _metric(
+                                context,
+                                'Subjects',
+                                '${data.subjects.length}',
+                              ),
+                              if (incomplete)
+                                Text(
+                                  'Records incomplete',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
-                    color: colors.primaryContainer.withValues(alpha: .40),
                   ),
-                ],
-                _section(
-                  context,
-                  'Today’s classes',
-                  subtitle:
-                      '${todays.length} scheduled · ${pendingToday.length} unmarked',
-                ),
-                if (holiday.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(
-                      'Holiday: ${holiday.first.label}',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ),
-                if (todays.isEmpty)
-                  _panel(context, const Text('No classes scheduled today.')),
-                if (pendingToday.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: FilledButton.icon(
-                      onPressed: () => markRemaining(
-                        context,
-                        ref,
-                        pendingToday,
-                        allToday: todays,
-                      ),
-                      icon: const Icon(Icons.done_all),
-                      label: const Text('Mark all remaining present'),
-                    ),
-                  ),
-                for (final lecture in todays)
-                  _TodayClass(
-                    lecture: lecture,
-                    subject: subjects[lecture.subjectId]!,
-                    data: data,
-                    now: now,
-                    onTap: () => _lectureActions(context, ref, lecture, now),
-                  ),
-                const SizedBox(height: 6),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: OutlinedButton.icon(
-                    onPressed: data.subjects.isEmpty
-                        ? null
-                        : () async {
-                            final subject = await chooseSubject(
-                              context,
-                              data.subjects,
-                            );
-                            if (subject != null && context.mounted) {
-                              await extraForm(context, ref, term, subject);
-                            }
-                          },
-                    icon: const Icon(Icons.add),
-                    label: const Text('Extra class'),
-                  ),
-                ),
-                Row(
-                  children: [
-                    Expanded(child: _section(context, 'Subjects')),
-                    TextButton(
-                      onPressed: () => context.go('/subjects'),
-                      child: const Text('View all'),
-                    ),
-                  ],
-                ),
-                if (data.subjects.isEmpty)
-                  _panel(
-                    context,
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Add your first subject'),
-                      trailing: const Icon(Icons.add),
-                      onTap: () => subjectForm(context, ref, term),
-                    ),
-                  ),
-                if (data.subjects.isNotEmpty)
-                  _panel(
-                    context,
-                    Column(
-                      children: [
-                        for (var i = 0; i < data.subjects.length; i++) ...[
-                          if (i > 0) const Divider(height: 1),
-                          _SubjectSummary(
-                            data: data,
-                            subject: data.subjects[i],
-                            now: now,
+                  if (previous.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    _panel(
+                      context,
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.fact_check_outlined,
+                                size: 21,
+                                color: colors.primary,
+                              ),
+                              const SizedBox(width: 9),
+                              Expanded(
+                                child: Text(
+                                  '${previous.length} previous lectures pending',
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 2,
+                            children: [
+                              FilledButton(
+                                onPressed: () =>
+                                    markPrevious(context, ref, previous),
+                                child: const Text('Mark previous present'),
+                              ),
+                              TextButton(
+                                onPressed: () => context.push('/pending'),
+                                child: const Text('Review'),
+                              ),
+                            ],
                           ),
                         ],
-                      ],
+                      ),
+                      color: colors.primaryContainer.withValues(alpha: .40),
                     ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 2,
+                  ],
+                  _section(
+                    context,
+                    'Today’s classes',
+                    subtitle:
+                        '${todays.length} scheduled · ${pendingToday.length} unmarked',
+                  ),
+                  if (todays.isNotEmpty &&
+                      pendingToday.isEmpty &&
+                      upcoming.isEmpty)
+                    const Text('All caught up!'),
+                  if (todays.isNotEmpty)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () =>
+                            selectToday(context, ref, todays, subjects),
+                        icon: const Icon(Icons.checklist),
+                        label: const Text('Select classes'),
+                      ),
+                    ),
+                  if (holiday.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        'Holiday: ${holiday.first.label}',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                  if (todays.isEmpty)
+                    _panel(context, const Text('No classes scheduled today.')),
+                  if (pendingToday.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: FilledButton.icon(
+                        onPressed: () => markRemaining(
+                          context,
+                          ref,
+                          pendingToday,
+                          allToday: todays,
+                        ),
+                        icon: const Icon(Icons.done_all),
+                        label: const Text('Mark all remaining present'),
+                      ),
+                    ),
+                  for (final lecture in todays)
+                    _TodayClass(
+                      lecture: lecture,
+                      subject: subjects[lecture.subjectId]!,
+                      data: data,
+                      now: now,
+                      isNext: lecture.id == nextId,
+                      onTap: () => _lectureActions(context, ref, lecture, now),
+                    ),
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: OutlinedButton.icon(
+                      onPressed: data.subjects.isEmpty
+                          ? null
+                          : () async {
+                              final subject = await chooseSubject(
+                                context,
+                                data.subjects,
+                              );
+                              if (subject != null && context.mounted) {
+                                await extraForm(context, ref, term, subject);
+                              }
+                            },
+                      icon: const Icon(Icons.add),
+                      label: const Text('Extra class'),
                     ),
                   ),
-                if (data.subjects.isNotEmpty && data.slots.isEmpty)
-                  TextButton.icon(
-                    onPressed: () => context.go('/timetable'),
-                    icon: const Icon(Icons.calendar_month_outlined),
-                    label: const Text('Set up weekly classes'),
+                  Row(
+                    children: [
+                      Expanded(child: _section(context, 'Subjects')),
+                      TextButton(
+                        onPressed: () => context.go('/subjects'),
+                        child: const Text('View all'),
+                      ),
+                    ],
                   ),
-              ],
+                  if (data.subjects.isEmpty)
+                    _panel(
+                      context,
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Add your first subject'),
+                        trailing: const Icon(Icons.add),
+                        onTap: () => subjectForm(context, ref, term),
+                      ),
+                    ),
+                  if (data.subjects.isNotEmpty)
+                    _panel(
+                      context,
+                      Column(
+                        children: [
+                          for (var i = 0; i < data.subjects.length; i++) ...[
+                            if (i > 0) const Divider(height: 1),
+                            _SubjectSummary(
+                              data: data,
+                              subject: data.subjects[i],
+                              now: now,
+                            ),
+                          ],
+                        ],
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 2,
+                      ),
+                    ),
+                  if (data.subjects.isNotEmpty && data.slots.isEmpty)
+                    TextButton.icon(
+                      onPressed: () => context.go('/timetable'),
+                      icon: const Icon(Icons.calendar_month_outlined),
+                      label: const Text('Set up weekly classes'),
+                    ),
+                ],
+              ),
             ),
           );
         }),
@@ -500,7 +529,7 @@ class _SubjectSummary extends StatelessWidget {
         ),
         const SizedBox(height: 2),
         Text(
-          '${subject.code} · ${_percent(pct)}',
+          '${subject.code} · ${precisePercentage(pct, subject.threshold)}',
           style: theme.textTheme.bodySmall?.copyWith(
             color: below ? colors.error : colors.onSurfaceVariant,
           ),
@@ -626,12 +655,14 @@ class _TodayClass extends StatelessWidget {
     required this.data,
     required this.now,
     required this.onTap,
+    this.isNext = false,
   });
   final LectureRow lecture;
   final SubjectRow subject;
   final SemesterSnapshot data;
   final DateTime now;
   final VoidCallback onTap;
+  final bool isNext;
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -639,6 +670,9 @@ class _TodayClass extends StatelessWidget {
     final b = data.budget(subject, now);
     final upcoming = !hasStarted(lecture.day, lecture.startMinute, now);
     final status = _titleStatus(lecture, now);
+    final safe = safeForLecture(data, subject, lecture, now);
+    final cost = upcomingCost(data, lecture, now);
+    final projection = nextProjection(b);
     final color = switch (lecture.status) {
       'present' => colors.primary,
       'absent' => colors.error,
@@ -649,6 +683,17 @@ class _TodayClass extends StatelessWidget {
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (isNext)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(
+                'NEXT CLASS · In ${lecture.startMinute - now.hour * 60 - now.minute} min',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: colors.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
           InkWell(
             onTap: onTap,
             child: Row(
@@ -676,12 +721,16 @@ class _TodayClass extends StatelessWidget {
                 const SizedBox(width: 6),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 100),
-                  child: Text(
-                    status,
-                    textAlign: TextAlign.end,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: color,
-                      fontWeight: FontWeight.w700,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 160),
+                    child: Text(
+                      status,
+                      key: ValueKey(status),
+                      textAlign: TextAlign.end,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: color,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
@@ -699,16 +748,24 @@ class _TodayClass extends StatelessWidget {
               child: Text(
                 b.effective == null
                     ? 'Review previous attendance'
-                    : (b.effective! > 0
-                          ? 'Shared subject safe bunks: ${b.effective}'
-                          : b.pending > 0
-                          ? 'Resolve pending attendance before bunking'
-                          : 'Must attend · no earned safe bunks'),
+                    : safe
+                    ? ((b.effective ?? 0) == cost
+                          ? 'Last safe bunk (shared subject budget)'
+                          : 'Safe to bunk · ${b.effective} shared')
+                    : b.pending > 0
+                    ? 'Resolve pending attendance before bunking'
+                    : 'Must attend if earlier classes are missed',
                 style: theme.textTheme.labelMedium?.copyWith(
-                  color: (b.effective ?? 0) > 0
-                      ? colors.primary
-                      : colors.onSurfaceVariant,
+                  color: safe ? colors.primary : colors.onSurfaceVariant,
                 ),
+              ),
+            ),
+          if (isNext && b.historyKnown && lecture.status == 'pending')
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'If present: ${precisePercentage(projection.$1, subject.threshold)} · If absent: ${precisePercentage(projection.$2, subject.threshold)} (recorded only)',
+                style: theme.textTheme.bodySmall,
               ),
             ),
           if (lecture.status == 'pending') ...[
@@ -722,10 +779,16 @@ class _TodayClass extends StatelessWidget {
   }
 }
 
-class SubjectsScreen extends ConsumerWidget {
+class SubjectsScreen extends ConsumerStatefulWidget {
   const SubjectsScreen({super.key});
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SubjectsScreen> createState() => _SubjectsScreenState();
+}
+
+class _SubjectsScreenState extends ConsumerState<SubjectsScreen> {
+  String _sort = 'code';
+  @override
+  Widget build(BuildContext context) {
     final now = ref.watch(clockProvider).asData?.value ?? DateTime.now();
     return Scaffold(
       appBar: AppBar(title: const Text('Subjects')),
@@ -741,44 +804,83 @@ class SubjectsScreen extends ConsumerWidget {
               ),
             );
           }
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${data.subjects.length} subjects',
-                      style: Theme.of(context).textTheme.titleLarge,
+          final ordered = [...data.subjects]
+            ..sort((a, b) {
+              final aa = data.budget(a, now), bb = data.budget(b, now);
+              final result = switch (_sort) {
+                'attendance' => (aa.percentage ?? -1).compareTo(
+                  bb.percentage ?? -1,
+                ),
+                'bunks' => (aa.effective ?? -1).compareTo(bb.effective ?? -1),
+                _ => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+              };
+              return result == 0 ? a.code.compareTo(b.code) : result;
+            });
+          return PageStorage(
+            bucket: smartPageBucket,
+            child: ListView(
+              key: const PageStorageKey('subjects-scroll'),
+              padding: const EdgeInsets.all(16),
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${data.subjects.length} subjects',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                    ),
+                    FilledButton.tonalIcon(
+                      onPressed: () => subjectForm(context, ref, term),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Add'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                DropdownButton<String>(
+                  value: _sort,
+                  isExpanded: true,
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'code',
+                      child: Text('Sort: subject name'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'attendance',
+                      child: Text('Sort: lowest attendance'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'bunks',
+                      child: Text('Sort: fewest safe bunks'),
+                    ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) {
+                      setState(() => _sort = value);
+                    }
+                  },
+                ),
+                const Text(
+                  'Safe bunks are earned. Semester estimates depend on future classes.',
+                ),
+                const SizedBox(height: 10),
+                if (data.subjects.isEmpty) const Text('No subjects yet.'),
+                for (final subject in ordered)
+                  _panel(
+                    context,
+                    _SubjectSummary(data: data, subject: subject, now: now),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 2,
                     ),
                   ),
-                  FilledButton.tonalIcon(
-                    onPressed: () => subjectForm(context, ref, term),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Add'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Safe bunks are earned. Semester estimates depend on future classes.',
-              ),
-              const SizedBox(height: 10),
-              if (data.subjects.isEmpty) const Text('No subjects yet.'),
-              for (final subject in data.subjects)
-                _panel(
-                  context,
-                  _SubjectSummary(data: data, subject: subject, now: now),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 2,
-                  ),
+                TextButton(
+                  onPressed: () => context.push('/setup'),
+                  child: const Text('Manage semester and subjects'),
                 ),
-              TextButton(
-                onPressed: () => context.push('/setup'),
-                child: const Text('Manage semester and subjects'),
-              ),
-            ],
+              ],
+            ),
           );
         }),
       ),
@@ -793,6 +895,16 @@ Future<void> _lectureActions(
   DateTime now,
 ) async {
   final started = hasStarted(lecture.day, lecture.startMinute, now);
+  final data = ref.read(snapshotProvider).asData?.value;
+  final matches =
+      data?.subjects.where((s) => s.id == lecture.subjectId).toList() ??
+      <SubjectRow>[];
+  final subject = matches.isEmpty ? null : matches.first;
+  final budget = subject == null ? null : data?.budget(subject, now);
+  final preview =
+      budget != null && budget.historyKnown && lecture.status == 'pending'
+      ? nextProjection(budget)
+      : null;
   final result = await showModalBottomSheet<String>(
     context: context,
     showDragHandle: true,
@@ -811,6 +923,16 @@ Future<void> _lectureActions(
                     : 'Present/Absent unlock when the lecture starts.',
               ),
             ),
+            if (preview != null && subject != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                child: Text(
+                  'From recorded totals only: Present → ${precisePercentage(preview.$1, subject.threshold)} · Absent → ${precisePercentage(preview.$2, subject.threshold)}. Other unmarked or future classes are excluded from these projections.',
+                ),
+              ),
             if (started)
               ListTile(
                 leading: const Icon(Icons.check_circle_outline),
@@ -861,15 +983,7 @@ Future<void> _lectureActions(
     }
     await mutate(context, ref, (repo) => repo.deleteExtra(lecture.id));
   } else {
-    final messenger = ScaffoldMessenger.of(context);
-    final ok = await mutate(
-      context,
-      ref,
-      (repo) => repo.markLecture(lecture.id, result, DateTime.now()),
-    );
-    if (ok) {
-      showAttendanceFeedback(messenger, 'Attendance updated');
-    }
+    await applyCorrection(context, ref, [lecture], result);
   }
 }
 
@@ -993,7 +1107,7 @@ class SubjectScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _percent(stats.percentage),
+                      precisePercentage(stats.percentage, subject.threshold),
                       style: theme.textTheme.displaySmall?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
@@ -1062,6 +1176,14 @@ class SubjectScreen extends ConsumerWidget {
                   ],
                 ),
               ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => explainBudget(context, b),
+                  icon: const Icon(Icons.info_outline),
+                  label: const Text('How are bunks calculated?'),
+                ),
+              ),
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
                 child: Text(
@@ -1088,7 +1210,7 @@ class SubjectScreen extends ConsumerWidget {
                 _panel(
                   context,
                   Text(
-                    '${b.pending > 0 ? 'Worst case if pending classes were missed' : 'Attendance shortage'}: even attending every remaining scheduled class reaches only ${_percent(b.maximum)}.',
+                    '${b.pending > 0 ? 'Worst case if pending classes were missed' : 'Attendance shortage'}: even attending every remaining scheduled class reaches only ${precisePercentage(b.maximum, subject.threshold)}.',
                     style: TextStyle(color: colors.error),
                   ),
                   color: colors.errorContainer,
@@ -1189,7 +1311,12 @@ class SubjectHistoryScreen extends ConsumerStatefulWidget {
 }
 
 class _SubjectHistoryScreenState extends ConsumerState<SubjectHistoryScreen> {
-  late bool _onlyPending = widget.initialPending;
+  late String _filter = widget.initialPending ? 'pending' : 'all';
+  bool _calendar = false;
+  bool _selecting = false;
+  String? _day;
+  DateTime? _month;
+  final Set<int> _selected = {};
   @override
   Widget build(BuildContext context) {
     final now = ref.watch(clockProvider).asData?.value ?? DateTime.now();
@@ -1205,98 +1332,168 @@ class _SubjectHistoryScreenState extends ConsumerState<SubjectHistoryScreen> {
           }
           final subject = matches.first;
           final previous = data.previousPending(now, subjectId: subject.id);
-          final rows = data
+          final history = data
               .forSubject(subject.id)
               .where(
                 (l) =>
-                    l.day.compareTo(dayKey(now)) < 0 ||
                     hasStarted(l.day, l.startMinute, now) ||
                     (l.day == dayKey(now) && l.status == 'cancelled'),
               )
-              .where((l) => !_onlyPending || l.status == 'pending')
               .toList()
               .reversed
               .toList();
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          final rows = history
+              .where(
+                (l) =>
+                    (_filter == 'all' || l.status == _filter) &&
+                    (!_calendar || _day == null || l.day == _day),
+              )
+              .toList();
+          final selected = history
+              .where((l) => _selected.contains(l.id))
+              .toList();
+          return ListView(
+            padding: const EdgeInsets.all(16),
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              Text(
+                '${subject.code} · ${subject.name}',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              if (previous.isNotEmpty)
+                FilledButton.icon(
+                  onPressed: () => markPrevious(context, ref, previous),
+                  icon: const Icon(Icons.done_all),
+                  label: Text('Mark ${previous.length} previous present'),
+                ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  ChoiceChip(
+                    label: const Text('List'),
+                    selected: !_calendar,
+                    onSelected: (_) => setState(() {
+                      _calendar = false;
+                      _day = null;
+                    }),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Calendar'),
+                    selected: _calendar,
+                    onSelected: (_) => setState(() => _calendar = true),
+                  ),
+                  FilterChip(
+                    label: const Text('Select'),
+                    selected: _selecting,
+                    onSelected: (v) => setState(() {
+                      _selecting = v;
+                      _selected.clear();
+                    }),
+                  ),
+                ],
+              ),
+              if (_calendar)
+                HistoryCalendar(
+                  month: _month ?? DateTime(now.year, now.month),
+                  rows: history,
+                  selectedDay: _day,
+                  onMonth: (m) => setState(() {
+                    _month = m;
+                    _day = null;
+                  }),
+                  onDay: (d) => setState(() => _day = _day == d ? null : d),
+                ),
+              DropdownButton<String>(
+                value: _filter,
+                isExpanded: true,
+                items: [
+                  for (final item in const {
+                    'all': 'All records',
+                    'pending': 'Unmarked',
+                    'present': 'Marked present',
+                    'absent': 'Marked absent',
+                    'cancelled': 'Marked cancelled',
+                  }.entries)
+                    DropdownMenuItem(value: item.key, child: Text(item.value)),
+                ],
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() {
+                      _filter = value;
+                      _selected.clear();
+                    });
+                  }
+                },
+              ),
+              if (_selecting)
+                Wrap(
+                  spacing: 8,
                   children: [
-                    Text(
-                      '${subject.code} · ${subject.name}',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: 8),
-                    if (previous.isNotEmpty)
-                      FilledButton.icon(
-                        onPressed: () => markPrevious(context, ref, previous),
-                        icon: const Icon(Icons.done_all),
-                        label: Text('Mark ${previous.length} previous present'),
+                    TextButton(
+                      onPressed: () => setState(
+                        () => _selected.addAll(rows.map((l) => l.id)),
                       ),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        ChoiceChip(
-                          label: const Text('All records'),
-                          selected: !_onlyPending,
-                          onSelected: (_) =>
-                              setState(() => _onlyPending = false),
-                        ),
-                        ChoiceChip(
-                          label: const Text('Unmarked'),
-                          selected: _onlyPending,
-                          onSelected: (_) =>
-                              setState(() => _onlyPending = true),
-                        ),
-                      ],
+                      child: const Text('Select visible'),
+                    ),
+                    FilledButton(
+                      onPressed: selected.isEmpty
+                          ? null
+                          : () async {
+                              await correctRows(context, ref, selected);
+                              if (mounted) {
+                                setState(() {
+                                  _selected.clear();
+                                  _selecting = false;
+                                });
+                              }
+                            },
+                      child: Text('Edit ${selected.length} selected'),
                     ),
                   ],
                 ),
-              ),
-              Expanded(
-                child: rows.isEmpty
-                    ? const Center(
-                        child: Text('No matching attendance records.'),
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                        itemCount: rows.length,
-                        itemBuilder: (context, index) {
-                          final lecture = rows[index];
-                          return _panel(
-                            context,
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                ListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Text(lecture.day),
-                                  subtitle: Text(
-                                    '${timeLabel(lecture.startMinute)}–${timeLabel(lecture.endMinute)} · ${_titleStatus(lecture, now)}',
-                                  ),
-                                  trailing: const Icon(Icons.edit_outlined),
-                                  onTap: () => _lectureActions(
-                                    context,
-                                    ref,
-                                    lecture,
-                                    now,
-                                  ),
-                                ),
-                                if (lecture.status == 'pending')
-                                  QuickAttendance(lecture: lecture, now: now),
-                              ],
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 4,
-                            ),
-                          );
-                        },
-                      ),
-              ),
+              if (rows.isEmpty) const Text('No matching attendance records.'),
+              for (final lecture in rows)
+                _panel(
+                  context,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_selecting)
+                        CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: _selected.contains(lecture.id),
+                          title: Text(lecture.day),
+                          subtitle: Text(
+                            '${timeLabel(lecture.startMinute)}–${timeLabel(lecture.endMinute)} · ${_titleStatus(lecture, now)}',
+                          ),
+                          onChanged: (value) => setState(() {
+                            if (value == true) {
+                              _selected.add(lecture.id);
+                            } else {
+                              _selected.remove(lecture.id);
+                            }
+                          }),
+                        )
+                      else ...[
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(lecture.day),
+                          subtitle: Text(
+                            '${timeLabel(lecture.startMinute)}–${timeLabel(lecture.endMinute)} · ${_titleStatus(lecture, now)}',
+                          ),
+                          trailing: const Icon(Icons.edit_outlined),
+                          onTap: () =>
+                              _lectureActions(context, ref, lecture, now),
+                        ),
+                        if (lecture.status == 'pending')
+                          QuickAttendance(lecture: lecture, now: now),
+                      ],
+                    ],
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                ),
             ],
           );
         }),
@@ -1663,6 +1860,37 @@ class SetupScreen extends ConsumerWidget {
               ),
               TextButton.icon(
                 onPressed: () async {
+                  final values = await askFields(
+                    context,
+                    'Semester end date',
+                    [
+                      FieldSpec(
+                        'end',
+                        'Last teaching day',
+                        initial: term.endDay,
+                        kind: 'date',
+                      ),
+                    ],
+                    note:
+                        'Existing attendance is protected. Future unmarked schedule changes will recalculate the estimate.',
+                  );
+                  if (values != null && context.mounted) {
+                    await mutate(
+                      context,
+                      ref,
+                      (repo) => repo.changeSemesterEnd(
+                        term,
+                        values['end']!,
+                        DateTime.now(),
+                      ),
+                    );
+                  }
+                },
+                icon: const Icon(Icons.edit_calendar),
+                label: const Text('Edit teaching end date'),
+              ),
+              TextButton.icon(
+                onPressed: () async {
                   if (await confirm(
                         context,
                         'Archive semester?',
@@ -1849,6 +2077,16 @@ class TimetableScreen extends ConsumerWidget {
     if (values == null || !context.mounted) {
       return;
     }
+    if (!await confirmConflict(
+          context,
+          data,
+          int.parse(values['weekday']!),
+          parseTime(values['start']!),
+          parseTime(values['end']!),
+        ) ||
+        !context.mounted) {
+      return;
+    }
     await mutate(
       context,
       ref,
@@ -1917,179 +2155,282 @@ class TimetableScreen extends ConsumerWidget {
         if (subjectId != null && matches.isEmpty) {
           return const Center(child: Text('Subject not found.'));
         }
-        return ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(
-              subjectId == null ? term.title : matches.first.name,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            _section(
-              context,
-              'Weekly schedule',
-              subtitle: 'Tap a class to edit its day or time.',
-            ),
-            if (slots.isEmpty) const Text('No weekly classes yet.'),
-            for (var day = 1; day <= 7; day++)
-              if (slots.any((s) => s.weekday == day)) ...[
-                Padding(
-                  padding: const EdgeInsets.only(top: 12, bottom: 4),
-                  child: Text(
-                    weekdays[day - 1],
-                    style: Theme.of(context).textTheme.titleMedium,
+        return PageStorage(
+          bucket: smartPageBucket,
+          child: ListView(
+            key: PageStorageKey('timetable-$subjectId'),
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(
+                subjectId == null ? term.title : matches.first.name,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              _section(
+                context,
+                'Weekly schedule',
+                subtitle: 'Tap a class to edit its day or time.',
+              ),
+              if (slots.isEmpty) const Text('No weekly classes yet.'),
+              for (var day = 1; day <= 7; day++)
+                if (slots.any((s) => s.weekday == day)) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12, bottom: 4),
+                    child: Text(
+                      weekdays[day - 1],
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                   ),
+                  for (final slot in slots.where((s) => s.weekday == day))
+                    Card(
+                      child: ListTile(
+                        title: Text(
+                          data.subjects
+                              .firstWhere((s) => s.id == slot.subjectId)
+                              .name,
+                        ),
+                        subtitle: Text(
+                          '${data.subjects.firstWhere((s) => s.id == slot.subjectId).code} · ${timeLabel(slot.startMinute)}–${timeLabel(slot.endMinute)}${slot.room.isEmpty ? '' : ' · ${slot.room}'}',
+                        ),
+                        onTap: () async {
+                          final values = await askFields(
+                            context,
+                            'Edit weekly class',
+                            [
+                              FieldSpec(
+                                'weekday',
+                                'Day of week',
+                                initial: '${slot.weekday}',
+                                kind: 'weekday',
+                              ),
+                              FieldSpec(
+                                'start',
+                                'Start time',
+                                initial: timeLabel(slot.startMinute),
+                                kind: 'time',
+                              ),
+                              FieldSpec(
+                                'end',
+                                'End time',
+                                initial: timeLabel(slot.endMinute),
+                                kind: 'time',
+                              ),
+                              FieldSpec(
+                                'room',
+                                'Room',
+                                initial: slot.room,
+                                optional: true,
+                              ),
+                              FieldSpec(
+                                'effective',
+                                'Effective from',
+                                initial:
+                                    dayKey(
+                                          addDay(DateTime.now()),
+                                        ).compareTo(term.startDay) <
+                                        0
+                                    ? term.startDay
+                                    : dayKey(addDay(DateTime.now())),
+                                kind: 'date',
+                              ),
+                            ],
+                            note:
+                                'Started lectures are preserved. Reset any marked upcoming classes before moving them.',
+                          );
+                          if (values != null && context.mounted) {
+                            if (!await confirmConflict(
+                                  context,
+                                  data,
+                                  int.parse(values['weekday']!),
+                                  parseTime(values['start']!),
+                                  parseTime(values['end']!),
+                                  exclude: slot.id,
+                                ) ||
+                                !context.mounted) {
+                              return;
+                            }
+                            await mutate(
+                              context,
+                              ref,
+                              (repo) => repo.editSlot(
+                                term,
+                                slot,
+                                int.parse(values['weekday']!),
+                                parseTime(values['start']!),
+                                parseTime(values['end']!),
+                                values['room']!,
+                                DateTime.now(),
+                                effectiveDay: values['effective']!,
+                              ),
+                            );
+                          }
+                        },
+                        trailing: IconButton(
+                          tooltip: 'Retire weekly slot',
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () async {
+                            if (await confirm(
+                                  context,
+                                  'Retire weekly slot?',
+                                  'Future unstarted, unmarked occurrences are removed. Past and marked records are kept. Add a replacement slot if the timetable changed.',
+                                  action: 'Retire',
+                                ) &&
+                                context.mounted) {
+                              await mutate(
+                                context,
+                                ref,
+                                (repo) =>
+                                    repo.retireSlot(slot.id, DateTime.now()),
+                              );
+                            }
+                          },
+                        ),
+                      ),
+                    ),
+                ],
+              FilledButton.icon(
+                onPressed: data.subjects.isEmpty
+                    ? null
+                    : () => _addSlot(context, ref, data, term),
+                icon: const Icon(Icons.add),
+                label: const Text('Add weekly class'),
+              ),
+              if (subjectId == null)
+                OutlinedButton.icon(
+                  onPressed: data.subjects.isEmpty
+                      ? null
+                      : () async {
+                          final subject = await chooseSubject(
+                            context,
+                            data.subjects,
+                          );
+                          if (subject != null && context.mounted) {
+                            await extraForm(context, ref, term, subject);
+                          }
+                        },
+                  icon: const Icon(Icons.event_available),
+                  label: const Text('Add extra lecture'),
                 ),
-                for (final slot in slots.where((s) => s.weekday == day))
+              if (data.subjects.isEmpty)
+                TextButton(
+                  onPressed: () => context.push('/setup'),
+                  child: const Text('Add subjects first'),
+                ),
+              if (subjectId == null) ...[
+                _section(context, 'Upcoming extra classes'),
+                for (final extra in data.lectures.where(
+                  (l) =>
+                      l.slotId == null &&
+                      !hasStarted(l.day, l.startMinute, DateTime.now()),
+                ))
                   Card(
                     child: ListTile(
                       title: Text(
                         data.subjects
-                            .firstWhere((s) => s.id == slot.subjectId)
+                            .firstWhere((s) => s.id == extra.subjectId)
                             .name,
                       ),
                       subtitle: Text(
-                        '${data.subjects.firstWhere((s) => s.id == slot.subjectId).code} · ${timeLabel(slot.startMinute)}–${timeLabel(slot.endMinute)}${slot.room.isEmpty ? '' : ' · ${slot.room}'}',
+                        '${extra.day} · ${timeLabel(extra.startMinute)}–${timeLabel(extra.endMinute)}',
                       ),
-                      onTap: () async {
-                        final values = await askFields(
-                          context,
-                          'Edit weekly class',
-                          [
-                            FieldSpec(
-                              'weekday',
-                              'Day of week',
-                              initial: '${slot.weekday}',
-                              kind: 'weekday',
-                            ),
-                            FieldSpec(
-                              'start',
-                              'Start time',
-                              initial: timeLabel(slot.startMinute),
-                              kind: 'time',
-                            ),
-                            FieldSpec(
-                              'end',
-                              'End time',
-                              initial: timeLabel(slot.endMinute),
-                              kind: 'time',
-                            ),
-                            FieldSpec(
-                              'room',
-                              'Room',
-                              initial: slot.room,
-                              optional: true,
-                            ),
-                          ],
-                          note:
-                              'Changes take effect tomorrow. Today and prior attendance stay unchanged.',
-                        );
-                        if (values != null && context.mounted) {
-                          await mutate(
-                            context,
-                            ref,
-                            (repo) => repo.editSlot(
-                              term,
-                              slot,
-                              int.parse(values['weekday']!),
-                              parseTime(values['start']!),
-                              parseTime(values['end']!),
-                              values['room']!,
-                              DateTime.now(),
-                            ),
-                          );
-                        }
-                      },
                       trailing: IconButton(
-                        tooltip: 'Retire weekly slot',
+                        tooltip: 'Delete upcoming extra',
                         icon: const Icon(Icons.delete_outline),
                         onPressed: () async {
                           if (await confirm(
                                 context,
-                                'Retire weekly slot?',
-                                'Future unstarted, unmarked occurrences are removed. Past and marked records are kept. Add a replacement slot if the timetable changed.',
-                                action: 'Retire',
+                                'Delete extra class?',
+                                'This removes the extra lecture from the forecast.',
+                                action: 'Delete',
                               ) &&
                               context.mounted) {
                             await mutate(
                               context,
                               ref,
-                              (repo) =>
-                                  repo.retireSlot(slot.id, DateTime.now()),
+                              (repo) => repo.deleteExtra(extra.id),
                             );
                           }
                         },
                       ),
                     ),
                   ),
-              ],
-            FilledButton.icon(
-              onPressed: data.subjects.isEmpty
-                  ? null
-                  : () => _addSlot(context, ref, data, term),
-              icon: const Icon(Icons.add),
-              label: const Text('Add weekly class'),
-            ),
-            if (subjectId == null)
-              OutlinedButton.icon(
-                onPressed: data.subjects.isEmpty
-                    ? null
-                    : () async {
-                        final subject = await chooseSubject(
-                          context,
-                          data.subjects,
-                        );
-                        if (subject != null && context.mounted) {
-                          await extraForm(context, ref, term, subject);
-                        }
-                      },
-                icon: const Icon(Icons.event_available),
-                label: const Text('Add extra lecture'),
-              ),
-            if (data.subjects.isEmpty)
-              TextButton(
-                onPressed: () => context.push('/setup'),
-                child: const Text('Add subjects first'),
-              ),
-            if (subjectId == null) ...[
-              _section(
-                context,
-                'Holidays',
-                subtitle:
-                    'Holiday dates suppress recurring lectures, not manually added extra lectures.',
-              ),
-              for (final holiday in data.holidays)
-                Card(
-                  child: ListTile(
-                    title: Text(holiday.label),
-                    subtitle: Text(holiday.day),
-                    trailing: IconButton(
-                      tooltip: 'Remove holiday',
-                      icon: const Icon(Icons.close),
-                      onPressed: () async {
-                        if (await confirm(
+                _section(
+                  context,
+                  'Holidays',
+                  subtitle:
+                      'Holiday dates suppress recurring lectures, not manually added extra lectures.',
+                ),
+                for (final holiday in data.holidays)
+                  Card(
+                    child: ListTile(
+                      title: Text(holiday.label),
+                      subtitle: Text(holiday.day),
+                      trailing: IconButton(
+                        tooltip: 'Remove holiday',
+                        icon: const Icon(Icons.close),
+                        onPressed: () async {
+                          if (await confirm(
+                                context,
+                                'Remove holiday?',
+                                'Unmarked weekly classes may be generated again.',
+                                action: 'Remove',
+                              ) &&
+                              context.mounted) {
+                            await mutate(
                               context,
-                              'Remove holiday?',
-                              'Unmarked weekly classes may be generated again.',
-                              action: 'Remove',
-                            ) &&
-                            context.mounted) {
-                          await mutate(
-                            context,
-                            ref,
-                            (repo) => repo.removeHoliday(holiday.id),
-                          );
-                        }
-                      },
+                              ref,
+                              (repo) => repo.removeHoliday(holiday.id),
+                            );
+                          }
+                        },
+                      ),
                     ),
                   ),
+                OutlinedButton.icon(
+                  onPressed: () => _holiday(context, ref, term),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add holiday'),
                 ),
-              OutlinedButton.icon(
-                onPressed: () => _holiday(context, ref, term),
-                icon: const Icon(Icons.add),
-                label: const Text('Add holiday'),
-              ),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final values = await askFields(
+                      context,
+                      'Special working day',
+                      [
+                        FieldSpec(
+                          'day',
+                          'Date',
+                          initial: dayKey(addDay(DateTime.now())),
+                          kind: 'date',
+                        ),
+                        const FieldSpec(
+                          'weekday',
+                          'Follow timetable for',
+                          initial: '1',
+                          kind: 'weekday',
+                        ),
+                      ],
+                      note:
+                          'Replaces recurring classes on one future date with explicit extra classes. To undo, delete those extras and remove the special-day holiday.',
+                    );
+                    if (values != null && context.mounted) {
+                      await mutate(
+                        context,
+                        ref,
+                        (repo) => repo.specialDay(
+                          term,
+                          values['day']!,
+                          int.parse(values['weekday']!),
+                          DateTime.now(),
+                        ),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.event_repeat),
+                  label: const Text('Special working day'),
+                ),
+              ],
             ],
-          ],
+          ),
         );
       }),
     ),

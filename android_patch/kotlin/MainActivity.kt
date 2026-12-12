@@ -47,6 +47,31 @@ class MainActivity : FlutterActivity() {
                                 requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 8103)
                             } else { AttendXReminder.set(this, mask, lead); result.success(true) }
                         }
+                        "readSetting" -> {
+                            require(call.arguments == "theme")
+                            result.success(getSharedPreferences("attendx_ui", MODE_PRIVATE).getString("theme", "system"))
+                        }
+                        "writeSetting" -> {
+                            val value = call.argument<String>("value") ?: error("Missing theme")
+                            require(call.argument<String>("key") == "theme" && value in listOf("system", "light", "dark"))
+                            getSharedPreferences("attendx_ui", MODE_PRIVATE).edit().putString("theme", value).apply()
+                            result.success(null)
+                        }
+                        "readCatalogCache" -> {
+                            val file = catalogFile(call.arguments as String)
+                            result.success(if (file.isFile && file.length() <= 500_000) file.readText(Charsets.UTF_8) else null)
+                        }
+                        "writeCatalogCache" -> {
+                            val value = call.argument<String>("value") ?: error("Missing catalog")
+                            require(value.toByteArray(Charsets.UTF_8).size <= 500_000)
+                            val file = catalogFile(call.argument<String>("url") ?: error("Missing URL"))
+                            val temp = java.io.File(file.parentFile, file.name + ".tmp")
+                            temp.writeText(value, Charsets.UTF_8)
+                            if (!temp.renameTo(file)) { temp.delete(); error("Cache write failed") }
+                            file.parentFile?.listFiles()?.filter { it.extension == "json" }?.sortedByDescending { it.lastModified() }?.drop(12)?.forEach { it.delete() }
+                            result.success(null)
+                        }
+                        "testNotification" -> result.success(AttendXReminder.test(this))
                         "syncReminders" -> {
                             AttendXReminder.sync(this, call.arguments as String); result.success(null)
                         }
@@ -54,6 +79,14 @@ class MainActivity : FlutterActivity() {
                     }
                 } catch (e: Exception) { result.error("device", e.message ?: "Device operation failed", null) }
             }
+    }
+
+    private fun catalogFile(url: String): java.io.File {
+        require(url.startsWith("https://") && url.length <= 4096)
+        val dir = java.io.File(filesDir, "catalog_cache")
+        dir.mkdirs()
+        val key = java.security.MessageDigest.getInstance("SHA-256").digest(url.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        return java.io.File(dir, "$key.json")
     }
 
     override fun onNewIntent(intent: Intent) {

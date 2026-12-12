@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'appearance.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../core/backup.dart';
@@ -89,13 +91,16 @@ class QuickAttendance extends ConsumerWidget {
                 context,
                 listen: false,
               );
-              final ok = await mutate(
-                context,
-                ref,
-                (repo) =>
-                    repo.markLecture(lecture.id, action.$1, DateTime.now()),
-              );
-              if (ok && messenger.mounted) {
+              Object? token;
+              final ok = await mutate(context, ref, (repo) async {
+                token = await repo.correctSelected(
+                  {lecture.id: lecture.status},
+                  action.$1,
+                  DateTime.now(),
+                );
+              });
+              if (ok && messenger.mounted && token != null) {
+                HapticFeedback.selectionClick();
                 showAttendanceFeedback(
                   messenger,
                   '${action.$2} saved',
@@ -103,11 +108,7 @@ class QuickAttendance extends ConsumerWidget {
                     try {
                       await container
                           .read(repositoryProvider)
-                          .markLecture(
-                            lecture.id,
-                            lecture.status,
-                            DateTime.now(),
-                          );
+                          .undoCorrection(token!);
                       container.invalidate(snapshotProvider);
                     } catch (e) {
                       showAttendanceFeedback(messenger, 'Undo failed: $e');
@@ -137,6 +138,7 @@ Future<void> _bulkFeedback(
   if (!ok || !messenger.mounted || changed.isEmpty) {
     return;
   }
+  HapticFeedback.selectionClick();
   showAttendanceFeedback(
     messenger,
     '${changed.length} classes marked present',
@@ -367,6 +369,41 @@ class _DataSettingsState extends ConsumerState<DataSettingsScreen> {
                   onTap: () => context.push('/setup'),
                 ),
               ),
+              _heading('Appearance'),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 6,
+                  ),
+                  child: ValueListenableBuilder<ThemeMode>(
+                    valueListenable: appThemeMode,
+                    builder: (context, mode, _) => DropdownButton<ThemeMode>(
+                      isExpanded: true,
+                      value: mode,
+                      items: const [
+                        DropdownMenuItem(
+                          value: ThemeMode.system,
+                          child: Text('System default'),
+                        ),
+                        DropdownMenuItem(
+                          value: ThemeMode.light,
+                          child: Text('Light'),
+                        ),
+                        DropdownMenuItem(
+                          value: ThemeMode.dark,
+                          child: Text('Dark'),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          setAppearance(value);
+                        }
+                      },
+                    ),
+                  ),
+                ),
+              ),
               _heading('Notifications'),
               if (options == null)
                 Card(
@@ -449,6 +486,23 @@ class _DataSettingsState extends ConsumerState<DataSettingsScreen> {
                   'Android may delay reminders. Advice uses the last saved attendance. Reopen AttendX after changing your phone clock.',
                 ),
               ),
+              OutlinedButton.icon(
+                onPressed: _busy
+                    ? null
+                    : () => _operation(() async {
+                        final ok = await AttendXPlatform.testNotification();
+                        if (mounted) {
+                          showAttendanceFeedback(
+                            ScaffoldMessenger.of(this.context),
+                            ok
+                                ? 'Test notification sent.'
+                                : 'Enable notifications in Android settings, then retry.',
+                          );
+                        }
+                      }),
+                icon: const Icon(Icons.notifications_active_outlined),
+                label: const Text('Send test notification'),
+              ),
               _heading('Your data'),
               Card(
                 child: Column(
@@ -513,7 +567,7 @@ class _DataSettingsState extends ConsumerState<DataSettingsScreen> {
               const Card(
                 child: ListTile(
                   leading: Icon(Icons.privacy_tip_outlined),
-                  title: Text('AttendX · 1.2'),
+                  title: Text('AttendX · 1.5'),
                   subtitle: Text(
                     'Offline-first. No account or cloud attendance storage. Keep a backup before uninstalling.',
                   ),

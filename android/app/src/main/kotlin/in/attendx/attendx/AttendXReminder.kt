@@ -53,7 +53,10 @@ class AttendXReminder : BroadcastReceiver() {
             val nextIds = (0 until parsed.length()).map { parsed.getJSONObject(it).optString("id") }.toSet()
             // Dismiss notices for cancellations, resolved days, recovered subjects and archived semesters.
             rows(c).filter { it.optString("id") !in nextIds }.forEach { cancelNotice(c, it.optString("id")) }
-            prefs(c).edit().putString("plan", json).apply()
+            val delivered = sent(c)
+            // An attendance warning may repeat only after recovery or escalation.
+            delivered.removeAll { it.contains("/low/") && it !in nextIds }
+            prefs(c).edit().putString("plan", json).putStringSet("sent", delivered).apply()
             schedule(c)
         }
         private fun sent(c: Context): MutableSet<String> = prefs(c).getStringSet("sent", emptySet())!!.toMutableSet()
@@ -62,6 +65,16 @@ class AttendXReminder : BroadcastReceiver() {
             if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
             if (!manager.areNotificationsEnabled()) return false
             if (Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE) return false
+            return true
+        }
+        fun test(c: Context): Boolean {
+            if (!notificationsAllowed(c)) return false
+            val manager = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel(CHANNEL, "Attendance and classes", NotificationManager.IMPORTANCE_DEFAULT))
+            val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, CHANNEL) else Notification.Builder(c)
+            builder.setSmallIcon(R.drawable.attendx_notification).setContentTitle("AttendX test")
+                .setContentText("Notifications are working on this device.").setAutoCancel(true)
+            manager.notify("attendx-test", 8205, builder.build())
             return true
         }
         fun schedule(c: Context) {

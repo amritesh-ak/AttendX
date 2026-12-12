@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.0 — smart and reliable development candidate
+
+- Next-class highlighting, attendance projections, subject sorting and calculation explanations.
+- Subject history calendar/list filters, selected attendance corrections and conditional undo.
+- Dated weekly edits, teaching-end adjustment, special working days and overlap warnings.
+- Local validated catalog cache, theme preference, notification test, reduced repeated low warnings.
+- Stronger duplicate backup checks, database fixture disposal, mutation guard and regression tests.
+- Requires local Flutter and Android verification. Per-subject teaching-end windows and full screen decomposition remain follow-up work.
+
 ## 1.4.0 — release candidate
 
 - Conditional private Android release-signing configuration; no debug signing fallback for release builds.

@@ -2,12 +2,20 @@ import 'package:flutter/material.dart';
 import '../core/catalog.dart';
 import '../core/download.dart';
 import '../core/import_data.dart';
+import '../core/platform.dart';
 
 /// Fetches public academic data only. Nothing is saved until the existing
 /// timetable preview is confirmed and imported into the local database.
 class CampusCatalogScreen extends StatefulWidget {
-  const CampusCatalogScreen({super.key, this.download = downloadTimetable});
+  const CampusCatalogScreen({
+    super.key,
+    this.download = downloadTimetable,
+    this.readCache = AttendXPlatform.readCatalogCache,
+    this.writeCache = AttendXPlatform.writeCatalogCache,
+  });
   final Future<String> Function(String) download;
+  final Future<String?> Function(String) readCache;
+  final Future<void> Function(String, String) writeCache;
 
   @override
   State<CampusCatalogScreen> createState() => _CampusCatalogScreenState();
@@ -20,6 +28,36 @@ class _CampusCatalogScreenState extends State<CampusCatalogScreen> {
   CatalogEntry? _selected;
   bool _busy = true;
   String? _error;
+  bool _cached = false;
+
+  Future<T> _readValidated<T>(String url, T Function(String) parse) async {
+    try {
+      final raw = await widget.download(url);
+      final value = parse(raw);
+      // A slow or unavailable cache must not block a successful online load.
+      try {
+        await widget.writeCache(url, raw).timeout(const Duration(seconds: 2));
+      } catch (_) {
+        /* Cache is best-effort. */
+      }
+      return value;
+    } catch (_) {
+      String? saved;
+      try {
+        saved = await widget.readCache(url).timeout(const Duration(seconds: 2));
+      } catch (_) {
+        /* No usable cache. */
+      }
+      if (saved == null) {
+        rethrow;
+      }
+      final value = parse(saved);
+      if (mounted) {
+        setState(() => _cached = true);
+      }
+      return value;
+    }
+  }
 
   @override
   void initState() {
@@ -32,12 +70,13 @@ class _CampusCatalogScreenState extends State<CampusCatalogScreen> {
       _busy = true;
       _error = null;
       _entries = null;
+      _cached = false;
       _department = null;
       _year = null;
       _selected = null;
     });
     try {
-      final entries = parseCatalog(await widget.download(campusCatalogUrl));
+      final entries = await _readValidated(campusCatalogUrl, parseCatalog);
       if (!mounted) {
         return;
       }
@@ -73,11 +112,38 @@ class _CampusCatalogScreenState extends State<CampusCatalogScreen> {
       _error = null;
     });
     try {
-      final input = TimetableImport.parse(
-        stripJsonBom(await widget.download(entry.url)),
+      final input = await _readValidated(
+        entry.url,
+        (raw) => TimetableImport.parse(stripJsonBom(raw)),
       );
       if (!mounted) {
         return;
+      }
+      if (_cached) {
+        // Loading has finished; do not keep animating behind the confirmation.
+        setState(() => _busy = false);
+        final proceed = await showDialog<bool>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+            title: const Text('Using saved timetable'),
+            content: const Text(
+              'Some academic data came from an offline copy and may be outdated. Review before importing.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialog, true),
+                child: const Text('Review saved timetable'),
+              ),
+            ],
+          ),
+        );
+        if (proceed != true || !mounted) {
+          return;
+        }
       }
       Navigator.of(context).pop(input);
     } catch (_) {
@@ -174,6 +240,7 @@ class _CampusCatalogScreenState extends State<CampusCatalogScreen> {
               ),
               const SizedBox(height: 16),
             ],
+            if (_cached) const Text('Offline copy · may be outdated'),
             if (_error != null) ...[
               Text(
                 _error!,

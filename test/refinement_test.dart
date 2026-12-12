@@ -12,12 +12,18 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   final now = DateTime(2026, 12, 11, 12);
   late AppDatabase db;
+  var fixtureClosed = false;
   late AttendanceRepository repo;
   setUp(() {
+    fixtureClosed = false;
     db = AppDatabase.forTesting(NativeDatabase.memory());
     repo = AttendanceRepository(db);
   });
-  tearDown(() async => db.close());
+  tearDown(() async {
+    if (!fixtureClosed) {
+      await db.close();
+    }
+  });
 
   Future<SemesterSnapshot> setup() async {
     await repo.createSemester('Refinement test', '2026-12-01', '2026-12-31');
@@ -242,10 +248,27 @@ void main() {
     final raw = jsonDecode(await BackupData.export(db)) as Map<String, dynamic>;
     final subjects = raw['subjects'] as List;
     subjects.add(Map<String, dynamic>.from(subjects.first as Map)..['id'] = 99);
-    final invalid = BackupData.parse(
-      jsonEncode(raw),
-    ); // duplicate subject code violates SQL uniqueness
-    await expectLater(invalid.restore(db), throwsA(anything));
+    // V1.5 rejects duplicate subject identities during parsing, before restore.
+    final before = await BackupData.export(db);
+    expect(() => BackupData.parse(jsonEncode(raw)), throwsFormatException);
+    expect(await BackupData.export(db), before);
+
+    // Also exercise the restore entry point with an invalid in-memory object.
+    // It must reject before changing any table, even if parsing was bypassed.
+    final valid = BackupData.parse(before);
+    final invalid = BackupData(
+      valid.terms,
+      [
+        ...valid.subjects,
+        SubjectRow.fromJson(Map<String, dynamic>.from(subjects.last as Map)),
+      ],
+      valid.slots,
+      valid.lectures,
+      valid.holidays,
+      valid.preferences,
+    );
+    await expectLater(invalid.restore(db), throwsFormatException);
+    expect(await BackupData.export(db), before);
     expect((await repo.load(now)).subjects.single.id, data.subjects.single.id);
   });
 
@@ -276,6 +299,8 @@ void main() {
   });
 
   test('v1 database upgrades without clearing existing subject data', () async {
+    await db.close();
+    fixtureClosed = true;
     final directory = await Directory.systemTemp.createTemp('attendx-upgrade-');
     final file = File('${directory.path}/v1.sqlite');
     final previous = AppDatabase.forTesting(NativeDatabase(file));

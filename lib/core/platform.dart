@@ -26,6 +26,16 @@ class AttendXPlatform {
         'lead': options.lead,
       }) ??
       false;
+  static Future<String?> readSetting(String key) =>
+      channel.invokeMethod<String>('readSetting', key);
+  static Future<void> writeSetting(String key, String value) =>
+      channel.invokeMethod<void>('writeSetting', {'key': key, 'value': value});
+  static Future<String?> readCatalogCache(String url) =>
+      channel.invokeMethod<String>('readCatalogCache', url);
+  static Future<void> writeCatalogCache(String url, String value) => channel
+      .invokeMethod<void>('writeCatalogCache', {'url': url, 'value': value});
+  static Future<bool> testNotification() async =>
+      await channel.invokeMethod<bool>('testNotification') ?? false;
   static Future<void> syncReminders(String plan) =>
       channel.invokeMethod<void>('syncReminders', plan);
 }

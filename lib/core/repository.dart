@@ -7,6 +7,7 @@ import 'import_data.dart';
 
 enum BunkAdvice { unresolved, noClass, noUpcoming, noRecords, safe, attend }
 
+final _subjectRows = Expando<Map<int, List<LectureRow>>>();
 final _snapshotBudgets = Expando<Map<int, BunkBudget>>();
 final _snapshotBudgetMinutes = Expando<int>();
 
@@ -38,8 +39,21 @@ class SemesterSnapshot {
   SubjectAttendance targetStats(SubjectRow subject) =>
       stats(subject).withThreshold(target(subject));
 
-  List<LectureRow> forSubject(int id) =>
-      lectures.where((l) => l.subjectId == id).toList();
+  List<LectureRow> forSubject(int id) {
+    var index = _subjectRows[this];
+    if (index == null) {
+      index = <int, List<LectureRow>>{};
+      for (final row in lectures) {
+        (index[row.subjectId] ??= <LectureRow>[]).add(row);
+      }
+      index = index.map(
+        (key, value) => MapEntry(key, List<LectureRow>.unmodifiable(value)),
+      );
+      _subjectRows[this] = index;
+    }
+    return index[id] ?? const <LectureRow>[];
+  }
+
   List<LectureRow> endedPending(DateTime now) => lectures
       .where(
         (lecture) =>
@@ -189,6 +203,73 @@ class AttendanceRepository {
   final AppDatabase db;
   final Set<int> _undoable = {};
   List<int>? _lastBulk;
+  Map<int, (String, String)>? _corrections;
+  Object? _correctionToken;
+
+  /// Explicit selection, optimistic concurrency check, atomic writes. No advance
+  /// present/absent via this action; today's dedicated bulk flow is unchanged.
+  Future<Object> correctSelected(
+    Map<int, String> expected,
+    String status,
+    DateTime now,
+  ) => db.transaction(() async {
+    if (!['pending', 'present', 'absent', 'cancelled'].contains(status) ||
+        expected.isEmpty) {
+      throw const FormatException(
+        'Select lectures and a valid attendance status.',
+      );
+    }
+    final active = await (db.select(
+      db.semesters,
+    )..where((t) => t.active.equals(true))).getSingle();
+    final subjects = await (db.select(
+      db.subjects,
+    )..where((s) => s.semesterId.equals(active.id))).get();
+    final ids = subjects.map((s) => s.id).toSet();
+    final changes = <int, (String, String)>{};
+    for (final entry in expected.entries) {
+      final row = await (db.select(
+        db.lectureInstances,
+      )..where((l) => l.id.equals(entry.key))).getSingleOrNull();
+      if (row == null ||
+          !ids.contains(row.subjectId) ||
+          row.status != entry.value) {
+        throw const FormatException(
+          'Attendance changed. Refresh and select again.',
+        );
+      }
+      if (row.day.compareTo(dayKey(now)) > 0 ||
+          ((status == 'present' || status == 'absent') &&
+              !hasStarted(row.day, row.startMinute, now))) {
+        throw const FormatException(
+          'Present/Absent require a started lecture; cancellation is available today.',
+        );
+      }
+      if (row.status != status) {
+        changes[row.id] = (row.status, status);
+      }
+    }
+    for (final id in changes.keys) {
+      await (db.update(db.lectureInstances)..where((l) => l.id.equals(id)))
+          .write(LectureInstancesCompanion(status: Value(status)));
+    }
+    clearUndo();
+    _corrections = changes;
+    return _correctionToken = Object();
+  });
+
+  Future<void> undoCorrection(Object token) => db.transaction(() async {
+    if (!identical(token, _correctionToken)) {
+      return;
+    }
+    for (final entry in (_corrections ?? <int, (String, String)>{}).entries) {
+      await (db.update(db.lectureInstances)..where(
+            (l) => l.id.equals(entry.key) & l.status.equals(entry.value.$2),
+          ))
+          .write(LectureInstancesCompanion(status: Value(entry.value.$1)));
+    }
+    clearUndo();
+  });
 
   Future<void> createSemester(String title, String start, String end) async {
     clearUndo();
@@ -284,6 +365,8 @@ class AttendanceRepository {
   void clearUndo() {
     _undoable.clear();
     _lastBulk = null;
+    _corrections = null;
+    _correctionToken = null;
   }
 
   Future<void> deleteSubject(int id) async {
@@ -338,6 +421,7 @@ class AttendanceRepository {
   }
 
   Future<void> retireSlot(int id, DateTime now) => db.transaction(() async {
+    clearUndo();
     await load(now);
     await (db.update(db.timetableSlots)..where((s) => s.id.equals(id))).write(
       const TimetableSlotsCompanion(active: Value(false)),
@@ -349,6 +433,13 @@ class AttendanceRepository {
                   (l.status.equals('pending') | l.status.equals('present')),
             ))
             .get();
+    if (rows.any(
+      (r) => r.status == 'present' && !hasStarted(r.day, r.startMinute, now),
+    )) {
+      throw const FormatException(
+        'Reset planned attendance before retiring this slot.',
+      );
+    }
     for (final row in rows.where(
       (r) => !hasStarted(r.day, r.startMinute, now),
     )) {
@@ -365,26 +456,238 @@ class AttendanceRepository {
     int start,
     int end,
     String room,
+    DateTime now, {
+    String? effectiveDay,
+  }) => db.transaction(() async {
+    validateSlot(weekday, start, end);
+    final today = dayKey(now);
+    final tomorrow = dayKey(addDay(now));
+    final effective =
+        effectiveDay ??
+        (tomorrow.compareTo(term.startDay) < 0 ? term.startDay : tomorrow);
+    _within(term, effective);
+    if (effective.compareTo(today) < 0) {
+      throw const FormatException('Use today or a future effective date.');
+    }
+    if (effective == today &&
+        weekday == now.weekday &&
+        hasStarted(today, start, now)) {
+      throw const FormatException(
+        'The new class would already have started. Choose a later date or time.',
+      );
+    }
+    final current = await (db.select(
+      db.timetableSlots,
+    )..where((r) => r.id.equals(slot.id) & r.active.equals(true))).getSingle();
+    final subject = await (db.select(
+      db.subjects,
+    )..where((r) => r.id.equals(current.subjectId))).getSingle();
+    if (subject.semesterId != term.id) {
+      throw const FormatException('Wrong semester.');
+    }
+    if (effective.compareTo(current.effectiveDay) < 0) {
+      throw const FormatException(
+        'Choose a date on or after this pattern starts. Earlier scheduled revisions are preserved.',
+      );
+    }
+    if (effective == today &&
+        current.weekday == now.weekday &&
+        weekday == now.weekday &&
+        hasStarted(today, current.startMinute, now)) {
+      throw const FormatException(
+        'Today’s original class has started. Apply its weekly change from tomorrow.',
+      );
+    }
+    await load(now);
+    // Retain occurrences up to the cutover, including future dates before it.
+    // Existing started or marked records are never rewritten.
+    final holidays =
+        (await (db.select(
+              db.holidays,
+            )..where((h) => h.semesterId.equals(term.id))).get())
+            .map((h) => h.day)
+            .toSet();
+    final pref = await (db.select(
+      db.subjectPreferences,
+    )..where((p) => p.subjectId.equals(current.subjectId))).getSingleOrNull();
+    for (
+      var date = parseDay(current.effectiveDay);
+      dayKey(date).compareTo(effective) < 0;
+      date = addDay(date)
+    ) {
+      final day = dayKey(date);
+      if (date.weekday != current.weekday ||
+          holidays.contains(day) ||
+          day.compareTo(pref?.cutoff ?? '') < 0) {
+        continue;
+      }
+      await db
+          .into(db.lectureInstances)
+          .insert(
+            LectureInstancesCompanion.insert(
+              subjectId: current.subjectId,
+              slotId: Value(current.id),
+              day: day,
+              startMinute: current.startMinute,
+              endMinute: current.endMinute,
+              room: Value(current.room),
+            ),
+            mode: InsertMode.insertOrIgnore,
+          );
+    }
+    final old =
+        await (db.select(db.lectureInstances)..where(
+              (r) =>
+                  r.slotId.equals(current.id) &
+                  r.day.isBiggerOrEqualValue(effective),
+            ))
+            .get();
+    for (final row in old) {
+      if (hasStarted(row.day, row.startMinute, now)) {
+        continue;
+      }
+      if (row.status != 'pending') {
+        throw const FormatException(
+          'Reset marked upcoming classes before changing their timetable.',
+        );
+      }
+      await (db.delete(
+        db.lectureInstances,
+      )..where((r) => r.id.equals(row.id))).go();
+    }
+    await (db.update(db.timetableSlots)..where((r) => r.id.equals(current.id)))
+        .write(const TimetableSlotsCompanion(active: Value(false)));
+    await addSlot(
+      term,
+      current.subjectId,
+      weekday,
+      start,
+      end,
+      room,
+      effective,
+    );
+    clearUndo();
+  });
+
+  Future<void> changeSemesterEnd(
+    TermRow term,
+    String end,
     DateTime now,
   ) => db.transaction(() async {
-    validateSlot(weekday, start, end);
-    final tomorrow = dayKey(addDay(now));
-    final effective = tomorrow.compareTo(term.startDay) < 0
-        ? term.startDay
-        : tomorrow;
-    _within(term, effective);
-    // Materialize existing historical occurrences before retiring the pattern.
-    await load(now);
-    await (db.update(db.timetableSlots)..where((s) => s.id.equals(slot.id)))
-        .write(const TimetableSlotsCompanion(active: Value(false)));
-    await (db.delete(db.lectureInstances)..where(
-          (l) =>
-              l.slotId.equals(slot.id) &
-              l.day.isBiggerOrEqualValue(effective) &
-              (l.status.equals('pending') | l.status.equals('present')),
+    validateTerm(term.startDay, end);
+    final fresh = await (db.select(
+      db.semesters,
+    )..where((r) => r.id.equals(term.id) & r.active.equals(true))).getSingle();
+    if (fresh.endDay != term.endDay) {
+      throw const FormatException('Semester changed. Refresh first.');
+    }
+    final subjects = await (db.select(
+      db.subjects,
+    )..where((r) => r.semesterId.equals(term.id))).get();
+    final ids = subjects.map((r) => r.id).toList();
+    if (ids.isNotEmpty) {
+      final outside =
+          await (db.select(db.lectureInstances)..where(
+                (r) => r.subjectId.isIn(ids) & r.day.isBiggerThanValue(end),
+              ))
+              .get();
+      if (outside.any(
+        (r) =>
+            r.status != 'pending' ||
+            hasStarted(r.day, r.startMinute, now) ||
+            r.slotId == null,
+      )) {
+        throw const FormatException(
+          'The new end would remove existing attendance or extra classes. Correct those first.',
+        );
+      }
+      final slots =
+          await (db.select(db.timetableSlots)..where(
+                (r) =>
+                    r.subjectId.isIn(ids) &
+                    r.effectiveDay.isBiggerThanValue(end),
+              ))
+              .get();
+      final prefs =
+          await (db.select(db.subjectPreferences)..where(
+                (r) => r.subjectId.isIn(ids) & r.cutoff.isBiggerThanValue(end),
+              ))
+              .get();
+      if (slots.isNotEmpty || prefs.isNotEmpty) {
+        throw const FormatException(
+          'The new end is before a stored timetable or history start date.',
+        );
+      }
+      await (db.delete(
+            db.lectureInstances,
+          )..where((r) => r.subjectId.isIn(ids) & r.day.isBiggerThanValue(end)))
+          .go();
+    }
+    if (end.compareTo(dayKey(now)) < 0 && fresh.endDay.compareTo(end) > 0) {
+      throw const FormatException(
+        'Choose today or a future end date to avoid losing historical records.',
+      );
+    }
+    await (db.delete(db.holidays)..where(
+          (r) => r.semesterId.equals(term.id) & r.day.isBiggerThanValue(end),
         ))
         .go();
-    await addSlot(term, slot.subjectId, weekday, start, end, room, effective);
+    await (db.update(db.semesters)..where((r) => r.id.equals(term.id))).write(
+      SemestersCompanion(endDay: Value(end)),
+    );
+    clearUndo();
+  });
+
+  /// Copy a weekday's current pattern into one future day; the holiday
+  /// exclusion prevents the original recurring pattern from being generated.
+  Future<void> specialDay(
+    TermRow term,
+    String day,
+    int weekday,
+    DateTime now,
+  ) => db.transaction(() async {
+    _within(term, day);
+    if (weekday < 1 || weekday > 7 || day.compareTo(dayKey(now)) <= 0) {
+      throw const FormatException('Choose a future date and weekday.');
+    }
+    final data = await load(now);
+    if (data.term?.id != term.id) {
+      throw const FormatException('Wrong semester.');
+    }
+    if (data.lectures.any((r) => r.day == day)) {
+      throw const FormatException(
+        'This date already contains records. Review them before using an override.',
+      );
+    }
+    final slots = data.slots
+        .where(
+          (r) =>
+              r.weekday == weekday &&
+              day.compareTo(r.effectiveDay) >= 0 &&
+              day.compareTo(data.preferences[r.subjectId]?.cutoff ?? '') >= 0,
+        )
+        .toList();
+    if (slots.isEmpty) {
+      throw const FormatException('No applicable classes for this weekday.');
+    }
+    await addHoliday(
+      term,
+      day,
+      'Special ${weekdays[weekday - 1]} schedule',
+      now: now,
+    );
+    for (final slot in slots) {
+      await addExtra(
+        term,
+        slot.subjectId,
+        day,
+        slot.startMinute,
+        slot.endMinute,
+        slot.room,
+        now: now,
+      );
+    }
+    clearUndo();
   });
 
   void _within(TermRow term, String day) {
@@ -493,12 +796,14 @@ class AttendanceRepository {
           );
         }
         _undoable.remove(id);
+        _corrections?.remove(id);
         await (db.update(db.lectureInstances)..where((l) => l.id.equals(id)))
             .write(LectureInstancesCompanion(status: Value(status)));
       });
 
   Future<void> deleteExtra(int id) async {
     _undoable.remove(id);
+    _corrections?.remove(id);
     await (db.delete(
       db.lectureInstances,
     )..where((l) => l.id.equals(id) & l.slotId.isNull())).go();
@@ -515,6 +820,7 @@ class AttendanceRepository {
       throw const FormatException('Enter a holiday name.');
     }
     await db.transaction(() async {
+      clearUndo();
       final existing =
           await (db.select(
                 db.holidays,
@@ -565,9 +871,34 @@ class AttendanceRepository {
     });
   }
 
-  Future<void> removeHoliday(int id) async {
+  Future<void> removeHoliday(int id) => db.transaction(() async {
+    final holiday = await (db.select(
+      db.holidays,
+    )..where((h) => h.id.equals(id))).getSingle();
+    if (holiday.label.startsWith('Special ') &&
+        holiday.label.endsWith(' schedule')) {
+      final subjects = await (db.select(
+        db.subjects,
+      )..where((s) => s.semesterId.equals(holiday.semesterId))).get();
+      if (subjects.isNotEmpty) {
+        final extras =
+            await (db.select(db.lectureInstances)..where(
+                  (l) =>
+                      l.subjectId.isIn(subjects.map((s) => s.id)) &
+                      l.day.equals(holiday.day) &
+                      l.slotId.isNull(),
+                ))
+                .get();
+        if (extras.isNotEmpty) {
+          throw const FormatException(
+            'Remove the special-day extra classes first to avoid duplicate lectures.',
+          );
+        }
+      }
+    }
+    clearUndo();
     await (db.delete(db.holidays)..where((h) => h.id.equals(id))).go();
-  }
+  });
 
   Future<void> importTimetable(TimetableImport input) =>
       db.transaction(() async {

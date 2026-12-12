@@ -120,8 +120,7 @@ String reminderPlan(SemesterSnapshot? data, DateTime now) {
         b.present * 100 < subject.threshold * b.conducted;
     if (critical || low) {
       events.add({
-        'id':
-            '${term.id}/low/${subject.id}/${critical ? 'critical' : 'low'}/${dayKey(now)}',
+        'id': '${term.id}/low/${subject.id}/${critical ? 'critical' : 'low'}',
         'at': now.millisecondsSinceEpoch,
         'expires': addDay(now).millisecondsSinceEpoch,
         'kind': 'low',

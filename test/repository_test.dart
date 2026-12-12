@@ -7,14 +7,20 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   late AppDatabase db;
+  var fixtureClosed = false;
   late AttendanceRepository repo;
   final now = DateTime(2026, 12, 11, 12); // Friday
 
   setUp(() {
+    fixtureClosed = false;
     db = AppDatabase.forTesting(NativeDatabase.memory());
     repo = AttendanceRepository(db);
   });
-  tearDown(() async => db.close());
+  tearDown(() async {
+    if (!fixtureClosed) {
+      await db.close();
+    }
+  });
 
   Future<SemesterSnapshot> setup() async {
     await repo.createSemester('Test semester', '2026-12-01', '2026-12-31');
@@ -199,6 +205,8 @@ void main() {
   );
 
   test('attendance survives closing and reopening a SQLite file', () async {
+    await db.close();
+    fixtureClosed = true;
     final directory = await Directory.systemTemp.createTemp('attendx-test-');
     final file = File('${directory.path}/attendance.sqlite');
     try {

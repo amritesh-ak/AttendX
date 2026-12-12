@@ -41,6 +41,11 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: CampusCatalogScreen(
+          readCache: (_) async => null,
+          // A failed cache write must not turn a valid response into a load error.
+          writeCache: (_, _) async {
+            throw StateError('cache unavailable');
+          },
           download: (_) async {
             if (++attempts == 1) {
               throw StateError('offline');
@@ -65,6 +70,7 @@ void main() {
     (tester) async {
       TimetableImport? result;
       final requests = <String>[];
+      final cache = <String, String>{};
       await tester.pumpWidget(
         MaterialApp(
           home: Builder(
@@ -74,6 +80,10 @@ void main() {
                   result = await Navigator.of(context).push<TimetableImport>(
                     MaterialPageRoute(
                       builder: (_) => CampusCatalogScreen(
+                        readCache: (url) async => cache[url],
+                        writeCache: (url, value) async {
+                          cache[url] = value;
+                        },
                         download: (url) async {
                           requests.add(url);
                           return url == campusCatalogUrl
@@ -109,6 +119,103 @@ void main() {
       await tester.pumpAndSettle();
       expect(requests, [campusCatalogUrl, 'https://example.invalid/demo.json']);
       expect(result?.title, 'TEST ONLY');
+      expect(cache[campusCatalogUrl], _catalog);
+      expect(cache['https://example.invalid/demo.json'], _timetable);
     },
   );
+
+  testWidgets('offline validated cache requires confirmation before review', (
+    tester,
+  ) async {
+    TimetableImport? result;
+    final cache = <String, String>{
+      campusCatalogUrl: _catalog,
+      'https://example.invalid/demo.json': _timetable,
+    };
+    final reads = <String>[];
+    final writes = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                result = await Navigator.of(context).push<TimetableImport>(
+                  MaterialPageRoute(
+                    builder: (_) => CampusCatalogScreen(
+                      download: (_) async {
+                        throw StateError('offline');
+                      },
+                      readCache: (url) async {
+                        reads.add(url);
+                        return cache[url];
+                      },
+                      writeCache: (url, _) async {
+                        writes.add(url);
+                      },
+                    ),
+                  ),
+                );
+              },
+              child: const Text('Open catalog'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open catalog'));
+    await tester.pumpAndSettle();
+    expect(find.text('Offline copy · may be outdated'), findsOneWidget);
+    await tester.tap(find.text('Select department'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mining Engineering (TEST ONLY)').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select academic year'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Year 3').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Review timetable'));
+    await tester.tap(find.text('Review timetable'));
+    await tester.pumpAndSettle();
+    expect(find.text('Using saved timetable'), findsOneWidget);
+    expect(result, isNull);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Campus timetable'), findsOneWidget);
+    expect(result, isNull);
+    await tester.ensureVisible(find.text('Review timetable'));
+    await tester.tap(find.text('Review timetable'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Review saved timetable'));
+    await tester.pumpAndSettle();
+    expect(result?.title, 'TEST ONLY');
+    expect(reads, [
+      campusCatalogUrl,
+      'https://example.invalid/demo.json',
+      'https://example.invalid/demo.json',
+    ]);
+    expect(writes, isEmpty);
+  });
+
+  testWidgets('invalid cached catalog is not accepted', (tester) async {
+    final writes = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CampusCatalogScreen(
+          download: (_) async {
+            throw StateError('offline');
+          },
+          readCache: (_) async => 'not JSON',
+          writeCache: (url, _) async {
+            writes.add(url);
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('Select department'), findsNothing);
+    expect(find.text('Offline copy · may be outdated'), findsNothing);
+    expect(writes, isEmpty);
+  });
 }

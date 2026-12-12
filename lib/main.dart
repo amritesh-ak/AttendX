@@ -9,8 +9,13 @@ import 'core/platform.dart';
 import 'core/repository.dart';
 import 'features/product_screens.dart';
 import 'features/screens.dart';
+import 'features/appearance.dart';
 
-void main() => runApp(const ProviderScope(child: AttendX()));
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await loadAppearance();
+  runApp(const ProviderScope(child: AttendX()));
+}
 
 class AttendX extends ConsumerStatefulWidget {
   const AttendX({super.key});
@@ -53,6 +58,7 @@ class _AttendXState extends ConsumerState<AttendX> with WidgetsBindingObserver {
   String _day = dayKey(DateTime.now());
   DateTime _lastCheck = DateTime.now();
   bool _foreground = true;
+  int? _lastOffset;
   @override
   void initState() {
     super.initState();
@@ -75,8 +81,20 @@ class _AttendXState extends ConsumerState<AttendX> with WidgetsBindingObserver {
     final now = DateTime.now();
     final previous = _lastCheck;
     _lastCheck = now;
+    final offset = now.timeZoneOffset.inMinutes;
+    final clockChanged =
+        now.isBefore(previous) ||
+        now.difference(previous).inSeconds > 90 ||
+        (_lastOffset != null && _lastOffset != offset);
+    _lastOffset = offset;
     if (_day != dayKey(now)) {
       _refreshIfNewDay();
+      ref.invalidate(clockProvider);
+      return;
+    }
+    if (clockChanged) {
+      ref.invalidate(snapshotProvider);
+      ref.invalidate(clockProvider);
       return;
     }
     final data = ref.read(snapshotProvider).asData?.value;
@@ -197,13 +215,17 @@ class _AttendXState extends ConsumerState<AttendX> with WidgetsBindingObserver {
         unawaited(_syncReminders(data));
       }
     });
-    return MaterialApp.router(
-      title: 'AttendX',
-      debugShowCheckedModeBanner: false,
-      scaffoldMessengerKey: _messenger,
-      theme: _theme(Brightness.light),
-      darkTheme: _theme(Brightness.dark),
-      routerConfig: _router,
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: appThemeMode,
+      builder: (context, mode, _) => MaterialApp.router(
+        themeMode: mode,
+        title: 'AttendX',
+        debugShowCheckedModeBanner: false,
+        scaffoldMessengerKey: _messenger,
+        theme: _theme(Brightness.light),
+        darkTheme: _theme(Brightness.dark),
+        routerConfig: _router,
+      ),
     );
   }
 }

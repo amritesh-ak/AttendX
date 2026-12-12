@@ -276,6 +276,8 @@ Future<bool> confirm(
     ) ??
     false;
 
+final _mutationBusy = Expando<bool>();
+
 /// All mutations invalidate the active snapshot only after the database write.
 /// A modal progress route prevents accidental duplicate submissions.
 Future<bool> mutate(
@@ -288,6 +290,10 @@ Future<bool> mutate(
   }
   final container = ProviderScope.containerOf(context, listen: false);
   final repo = ref.read(repositoryProvider);
+  if (_mutationBusy[repo] == true) {
+    return false;
+  }
+  _mutationBusy[repo] = true;
   final navigator = Navigator.of(context, rootNavigator: true);
   final route = DialogRoute<void>(
     context: context,
@@ -313,6 +319,7 @@ Future<bool> mutate(
     error = e;
     debugPrint('AttendX operation: $e\n$stack');
   } finally {
+    _mutationBusy[repo] = false;
     if (navigator.mounted && route.isActive) {
       navigator.removeRoute(route);
     }
