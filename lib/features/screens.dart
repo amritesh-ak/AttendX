@@ -1,0 +1,2213 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../core/calendar.dart';
+import '../core/database.dart';
+import '../core/download.dart';
+import '../core/import_data.dart';
+import '../core/providers.dart';
+import '../core/catalog.dart';
+import '../core/platform.dart';
+import '../core/repository.dart';
+import '../core/tabular_import.dart';
+import 'forms.dart';
+import 'feedback.dart';
+import 'product_screens.dart';
+
+String _percent(double? p) => p == null ? 'N/A' : '${p.toStringAsFixed(1)}%';
+String _titleStatus(LectureRow l, DateTime now) => switch (l.status) {
+  'present' =>
+    hasStarted(l.day, l.startMinute, now) ? 'Present' : 'Planned present',
+  'absent' => 'Absent',
+  'cancelled' => 'Cancelled',
+  _ =>
+    hasEnded(l.day, l.endMinute, now)
+        ? 'Pending'
+        : hasStarted(l.day, l.startMinute, now)
+        ? 'In progress'
+        : 'Scheduled',
+};
+
+Widget _section(BuildContext context, String title, {String? subtitle}) =>
+    Padding(
+      padding: const EdgeInsets.only(top: 18, bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          if (subtitle != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                subtitle,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+        ],
+      ),
+    );
+
+Widget _content(WidgetRef ref, Widget Function(SemesterSnapshot) builder) => ref
+    .watch(snapshotProvider)
+    .when(
+      data: builder,
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, stack) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Could not load local attendance data.'),
+              const SizedBox(height: 8),
+              Text('$error', textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: () => ref.invalidate(snapshotProvider),
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+Widget _panel(
+  BuildContext context,
+  Widget child, {
+  EdgeInsetsGeometry padding = const EdgeInsets.all(14),
+  Color? color,
+}) {
+  final scheme = Theme.of(context).colorScheme;
+  return Card(
+    color: color ?? scheme.surface,
+    child: Padding(padding: padding, child: child),
+  );
+}
+
+String _budgetLabel(int? value) => value?.toString() ?? 'N/A';
+
+class HomeScreen extends ConsumerWidget {
+  const HomeScreen({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = ref.watch(clockProvider).asData?.value ?? DateTime.now();
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text.rich(
+          TextSpan(
+            text: 'Attend',
+            children: [
+              TextSpan(
+                text: 'X',
+                style: TextStyle(color: colors.primary),
+              ),
+            ],
+          ),
+          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Settings',
+            onPressed: () => context.push('/settings'),
+            icon: const Icon(Icons.settings_outlined),
+          ),
+        ],
+      ),
+      bottomNavigationBar: const ProductNav(index: 0),
+      body: SafeArea(
+        child: _content(ref, (data) {
+          final term = data.term;
+          if (term == null) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.school_outlined,
+                      size: 56,
+                      color: colors.primary,
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      'Your attendance, sorted.',
+                      style: theme.textTheme.headlineSmall,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Set up your semester and timetable. Your attendance stays on this device.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 20),
+                    FilledButton.icon(
+                      onPressed: () => context.push('/setup'),
+                      icon: const Icon(Icons.arrow_forward),
+                      label: const Text('Set up semester'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+          final today = dayKey(now);
+          final todays = data.lectures.where((l) => l.day == today).toList();
+          final previous = data.previousPending(now);
+          final pendingToday = todays
+              .where((l) => l.status == 'pending')
+              .toList();
+          final subjects = {for (final s in data.subjects) s.id: s};
+          final holiday = data.holidays.where((h) => h.day == today).toList();
+          final budgets = data.subjects
+              .map((s) => data.budget(s, now))
+              .toList();
+          final present = budgets.fold<int>(0, (sum, b) => sum + b.present);
+          final conducted = budgets.fold<int>(0, (sum, b) => sum + b.conducted);
+          final future = budgets.fold<int>(0, (sum, b) => sum + b.future);
+          final incomplete = budgets.any(
+            (b) => b.pending > 0 || !b.historyKnown,
+          );
+          final attendance = conducted == 0
+              ? null
+              : 100.0 * present / conducted;
+          return RefreshIndicator(
+            onRefresh: () => ref.refresh(snapshotProvider.future),
+            child: ListView(
+              key: const PageStorageKey<String>('home-scroll'),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => context.push('/setup'),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            term.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const Icon(Icons.expand_more),
+                      ],
+                    ),
+                  ),
+                ),
+                Text(
+                  MaterialLocalizations.of(context).formatFullDate(now),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _panel(
+                  context,
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 100,
+                        height: 100,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            SizedBox.expand(
+                              child: CircularProgressIndicator(
+                                value: (attendance ?? 0) / 100,
+                                strokeWidth: 7,
+                                backgroundColor: colors.surfaceContainerHighest,
+                                strokeCap: StrokeCap.round,
+                              ),
+                            ),
+                            Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      _percent(attendance),
+                                      style: theme.textTheme.titleLarge
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                    ),
+                                  ),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      'Recorded',
+                                      style: theme.textTheme.labelSmall,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 18),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Attendance overview',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            _metric(
+                              context,
+                              'Present / conducted',
+                              '$present / $conducted',
+                            ),
+                            _metric(context, 'Future classes', '$future'),
+                            _metric(
+                              context,
+                              'Subjects',
+                              '${data.subjects.length}',
+                            ),
+                            if (incomplete)
+                              Text(
+                                'Records incomplete',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (previous.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  _panel(
+                    context,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.fact_check_outlined,
+                              size: 21,
+                              color: colors.primary,
+                            ),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: Text(
+                                '${previous.length} previous lectures pending',
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 2,
+                          children: [
+                            FilledButton(
+                              onPressed: () =>
+                                  markPrevious(context, ref, previous),
+                              child: const Text('Mark previous present'),
+                            ),
+                            TextButton(
+                              onPressed: () => context.push('/pending'),
+                              child: const Text('Review'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    color: colors.primaryContainer.withValues(alpha: .40),
+                  ),
+                ],
+                _section(
+                  context,
+                  'Today’s classes',
+                  subtitle:
+                      '${todays.length} scheduled · ${pendingToday.length} unmarked',
+                ),
+                if (holiday.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'Holiday: ${holiday.first.label}',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                if (todays.isEmpty)
+                  _panel(context, const Text('No classes scheduled today.')),
+                if (pendingToday.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: FilledButton.icon(
+                      onPressed: () => markRemaining(
+                        context,
+                        ref,
+                        pendingToday,
+                        allToday: todays,
+                      ),
+                      icon: const Icon(Icons.done_all),
+                      label: const Text('Mark all remaining present'),
+                    ),
+                  ),
+                for (final lecture in todays)
+                  _TodayClass(
+                    lecture: lecture,
+                    subject: subjects[lecture.subjectId]!,
+                    data: data,
+                    now: now,
+                    onTap: () => _lectureActions(context, ref, lecture, now),
+                  ),
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: OutlinedButton.icon(
+                    onPressed: data.subjects.isEmpty
+                        ? null
+                        : () async {
+                            final subject = await chooseSubject(
+                              context,
+                              data.subjects,
+                            );
+                            if (subject != null && context.mounted) {
+                              await extraForm(context, ref, term, subject);
+                            }
+                          },
+                    icon: const Icon(Icons.add),
+                    label: const Text('Extra class'),
+                  ),
+                ),
+                Row(
+                  children: [
+                    Expanded(child: _section(context, 'Subjects')),
+                    TextButton(
+                      onPressed: () => context.go('/subjects'),
+                      child: const Text('View all'),
+                    ),
+                  ],
+                ),
+                if (data.subjects.isEmpty)
+                  _panel(
+                    context,
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Add your first subject'),
+                      trailing: const Icon(Icons.add),
+                      onTap: () => subjectForm(context, ref, term),
+                    ),
+                  ),
+                if (data.subjects.isNotEmpty)
+                  _panel(
+                    context,
+                    Column(
+                      children: [
+                        for (var i = 0; i < data.subjects.length; i++) ...[
+                          if (i > 0) const Divider(height: 1),
+                          _SubjectSummary(
+                            data: data,
+                            subject: data.subjects[i],
+                            now: now,
+                          ),
+                        ],
+                      ],
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 2,
+                    ),
+                  ),
+                if (data.subjects.isNotEmpty && data.slots.isEmpty)
+                  TextButton.icon(
+                    onPressed: () => context.go('/timetable'),
+                    icon: const Icon(Icons.calendar_month_outlined),
+                    label: const Text('Set up weekly classes'),
+                  ),
+              ],
+            ),
+          );
+        }),
+      ),
+    );
+  }
+}
+
+Widget _metric(BuildContext context, String label, String value) => Padding(
+  padding: const EdgeInsets.symmetric(vertical: 2),
+  child: Row(
+    children: [
+      Expanded(
+        child: Text(label, style: Theme.of(context).textTheme.bodySmall),
+      ),
+      Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
+    ],
+  ),
+);
+
+class _SubjectSummary extends StatelessWidget {
+  const _SubjectSummary({
+    required this.data,
+    required this.subject,
+    required this.now,
+  });
+  final SemesterSnapshot data;
+  final SubjectRow subject;
+  final DateTime now;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final b = data.budget(subject, now);
+    final effective = b.effective;
+    final positive = effective != null && effective > 0;
+    final safeColor = effective == null
+        ? colors.onSurfaceVariant
+        : positive
+        ? colors.primary
+        : colors.error;
+    final pct = b.percentage;
+    final below =
+        b.conducted > 0 && b.present * 100 < subject.threshold * b.conducted;
+    final description = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          subject.name,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          '${subject.code} · ${_percent(pct)}',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: below ? colors.error : colors.onSurfaceVariant,
+          ),
+        ),
+        if (b.pending > 0 || !b.historyKnown)
+          Text(
+            b.historyKnown ? '${b.pending} pending' : 'History incomplete',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+      ],
+    );
+    final safe = _BudgetNumber(
+      label: 'Safe bunks',
+      value: _budgetLabel(effective),
+      color: safeColor,
+    );
+    final estimate = _BudgetNumber(
+      label: 'Sem. est.',
+      value: _budgetLabel(b.semester),
+      color: colors.onSurfaceVariant,
+    );
+    final marker = Container(
+      width: 3,
+      height: 46,
+      decoration: BoxDecoration(
+        color: below ? colors.error : colors.primary,
+        borderRadius: BorderRadius.circular(4),
+      ),
+    );
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: () => context.push('/subject/${subject.id}'),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final stacked =
+                constraints.maxWidth < 280 ||
+                MediaQuery.textScalerOf(context).scale(14) > 20;
+            if (stacked) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      marker,
+                      const SizedBox(width: 10),
+                      Expanded(child: description),
+                      Icon(
+                        Icons.chevron_right,
+                        size: 17,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(child: safe),
+                      Expanded(child: estimate),
+                    ],
+                  ),
+                ],
+              );
+            }
+            return Row(
+              children: [
+                marker,
+                const SizedBox(width: 10),
+                Expanded(child: description),
+                const SizedBox(width: 6),
+                safe,
+                const SizedBox(width: 8),
+                estimate,
+                Icon(
+                  Icons.chevron_right,
+                  size: 17,
+                  color: colors.onSurfaceVariant,
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _BudgetNumber extends StatelessWidget {
+  const _BudgetNumber({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+  final String label, value;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        value,
+        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+          color: color,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      Text(
+        label,
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: color),
+      ),
+    ],
+  );
+}
+
+class _TodayClass extends StatelessWidget {
+  const _TodayClass({
+    required this.lecture,
+    required this.subject,
+    required this.data,
+    required this.now,
+    required this.onTap,
+  });
+  final LectureRow lecture;
+  final SubjectRow subject;
+  final SemesterSnapshot data;
+  final DateTime now;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final b = data.budget(subject, now);
+    final upcoming = !hasStarted(lecture.day, lecture.startMinute, now);
+    final status = _titleStatus(lecture, now);
+    final color = switch (lecture.status) {
+      'present' => colors.primary,
+      'absent' => colors.error,
+      _ => colors.onSurfaceVariant,
+    };
+    return _panel(
+      context,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InkWell(
+            onTap: onTap,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${subject.code} · ${subject.name}',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${timeLabel(lecture.startMinute)}–${timeLabel(lecture.endMinute)}${lecture.room.isEmpty ? '' : ' · ${lecture.room}'}${lecture.slotId == null ? ' · Extra' : ''}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 100),
+                  child: Text(
+                    status,
+                    textAlign: TextAlign.end,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: color,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right,
+                  size: 16,
+                  color: colors.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+          if (upcoming && lecture.status != 'cancelled')
+            Padding(
+              padding: const EdgeInsets.only(top: 7),
+              child: Text(
+                b.effective == null
+                    ? 'Review previous attendance'
+                    : (b.effective! > 0
+                          ? 'Shared subject safe bunks: ${b.effective}'
+                          : b.pending > 0
+                          ? 'Resolve pending attendance before bunking'
+                          : 'Must attend · no earned safe bunks'),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: (b.effective ?? 0) > 0
+                      ? colors.primary
+                      : colors.onSurfaceVariant,
+                ),
+              ),
+            ),
+          if (lecture.status == 'pending') ...[
+            const SizedBox(height: 4),
+            QuickAttendance(lecture: lecture, now: now),
+          ],
+        ],
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    );
+  }
+}
+
+class SubjectsScreen extends ConsumerWidget {
+  const SubjectsScreen({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = ref.watch(clockProvider).asData?.value ?? DateTime.now();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Subjects')),
+      bottomNavigationBar: const ProductNav(index: 1),
+      body: SafeArea(
+        child: _content(ref, (data) {
+          final term = data.term;
+          if (term == null) {
+            return Center(
+              child: FilledButton(
+                onPressed: () => context.push('/setup'),
+                child: const Text('Set up semester'),
+              ),
+            );
+          }
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${data.subjects.length} subjects',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: () => subjectForm(context, ref, term),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Safe bunks are earned. Semester estimates depend on future classes.',
+              ),
+              const SizedBox(height: 10),
+              if (data.subjects.isEmpty) const Text('No subjects yet.'),
+              for (final subject in data.subjects)
+                _panel(
+                  context,
+                  _SubjectSummary(data: data, subject: subject, now: now),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 2,
+                  ),
+                ),
+              TextButton(
+                onPressed: () => context.push('/setup'),
+                child: const Text('Manage semester and subjects'),
+              ),
+            ],
+          );
+        }),
+      ),
+    );
+  }
+}
+
+Future<void> _lectureActions(
+  BuildContext context,
+  WidgetRef ref,
+  LectureRow lecture,
+  DateTime now,
+) async {
+  final started = hasStarted(lecture.day, lecture.startMinute, now);
+  final result = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheet) => SafeArea(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(
+                '${lecture.day} · ${timeLabel(lecture.startMinute)}–${timeLabel(lecture.endMinute)}',
+              ),
+              subtitle: Text(
+                started
+                    ? 'Record or correct attendance'
+                    : 'Present/Absent unlock when the lecture starts.',
+              ),
+            ),
+            if (started)
+              ListTile(
+                leading: const Icon(Icons.check_circle_outline),
+                title: const Text('Mark Present'),
+                onTap: () => Navigator.pop(sheet, 'present'),
+              ),
+            if (started)
+              ListTile(
+                leading: const Icon(Icons.cancel_outlined),
+                title: const Text('Mark Absent'),
+                onTap: () => Navigator.pop(sheet, 'absent'),
+              ),
+            if (lecture.day.compareTo(dayKey(now)) <= 0)
+              ListTile(
+                leading: const Icon(Icons.event_busy),
+                title: const Text('Mark Cancelled'),
+                onTap: () => Navigator.pop(sheet, 'cancelled'),
+              ),
+            if (lecture.status != 'pending')
+              ListTile(
+                leading: const Icon(Icons.undo),
+                title: const Text('Reset to unmarked'),
+                onTap: () => Navigator.pop(sheet, 'pending'),
+              ),
+            if (lecture.slotId == null)
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: const Text('Delete extra lecture'),
+                onTap: () => Navigator.pop(sheet, 'delete'),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (result == null || !context.mounted) {
+    return;
+  }
+  if (result == 'delete') {
+    if (!await confirm(
+          context,
+          'Delete lecture?',
+          'This also removes its attendance record.',
+          action: 'Delete',
+        ) ||
+        !context.mounted) {
+      return;
+    }
+    await mutate(context, ref, (repo) => repo.deleteExtra(lecture.id));
+  } else {
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await mutate(
+      context,
+      ref,
+      (repo) => repo.markLecture(lecture.id, result, DateTime.now()),
+    );
+    if (ok) {
+      showAttendanceFeedback(messenger, 'Attendance updated');
+    }
+  }
+}
+
+/// Review is a subject chooser, not a second global history page.
+class PendingScreen extends ConsumerWidget {
+  const PendingScreen({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = ref.watch(clockProvider).asData?.value ?? DateTime.now();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Previous attendance')),
+      body: SafeArea(
+        child: _content(ref, (data) {
+          final previous = data.previousPending(now);
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(
+                previous.isEmpty
+                    ? 'All caught up!'
+                    : '${previous.length} previous lectures pending',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              if (previous.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                const Text(
+                  'Review each subject’s absences and cancellations first, then mark the remaining classes present.',
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () => markPrevious(context, ref, previous),
+                  icon: const Icon(Icons.done_all),
+                  label: const Text('Mark previous present'),
+                ),
+                const SizedBox(height: 14),
+                for (final subject in data.subjects.where(
+                  (s) => previous.any((l) => l.subjectId == s.id),
+                ))
+                  Card(
+                    child: ListTile(
+                      title: Text(subject.name),
+                      subtitle: Text(
+                        '${subject.code} · ${data.previousPending(now, subjectId: subject.id).length} pending',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push(
+                        '/subject/${subject.id}/history?pending=1',
+                      ),
+                    ),
+                  ),
+              ],
+              if (previous.isEmpty)
+                const Text('No unmarked lectures from previous days.'),
+            ],
+          );
+        }),
+      ),
+    );
+  }
+}
+
+class SubjectScreen extends ConsumerWidget {
+  const SubjectScreen({super.key, required this.id});
+  final int id;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = ref.watch(clockProvider).asData?.value ?? DateTime.now();
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Subject details')),
+      body: SafeArea(
+        child: _content(ref, (data) {
+          final matches = data.subjects.where((s) => s.id == id);
+          final term = data.term;
+          if (term == null || matches.isEmpty) {
+            return const Center(
+              child: Text('Subject not found in active semester.'),
+            );
+          }
+          final subject = matches.first;
+          final stats = data.stats(subject, now);
+          final b = data.budget(subject, now);
+          final recovery = b.recovery;
+          final previous = data.previousPending(now, subjectId: id);
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(
+                subject.code,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: colors.primary,
+                ),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      subject.name,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Edit subject',
+                    onPressed: () =>
+                        subjectForm(context, ref, term, subject: subject),
+                    icon: const Icon(Icons.edit_outlined),
+                  ),
+                ],
+              ),
+              Text(
+                'Required attendance: ${subject.threshold}%',
+                style: theme.textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 12),
+              _panel(
+                context,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _percent(stats.percentage),
+                      style: theme.textTheme.displaySmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const Text('Recorded attendance'),
+                    const SizedBox(height: 12),
+                    LinearProgressIndicator(
+                      value: (stats.percentage ?? 0) / 100,
+                      minHeight: 7,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _BudgetNumber(
+                            label: 'Present',
+                            value: '${stats.present}',
+                            color: colors.primary,
+                          ),
+                        ),
+                        Expanded(
+                          child: _BudgetNumber(
+                            label: 'Absent',
+                            value: '${stats.absent}',
+                            color: colors.error,
+                          ),
+                        ),
+                        Expanded(
+                          child: _BudgetNumber(
+                            label: 'Conducted',
+                            value: '${stats.total}',
+                            color: colors.onSurface,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              _panel(
+                context,
+                Row(
+                  children: [
+                    Expanded(
+                      child: _BudgetNumber(
+                        label: 'Safe bunks now',
+                        value: _budgetLabel(b.effective),
+                        color: (b.effective ?? 0) > 0
+                            ? colors.primary
+                            : colors.onSurface,
+                      ),
+                    ),
+                    SizedBox(
+                      height: 46,
+                      child: VerticalDivider(color: colors.outlineVariant),
+                    ),
+                    Expanded(
+                      child: _BudgetNumber(
+                        label: 'Semester estimate',
+                        value: _budgetLabel(b.semester),
+                        color: colors.onSurface,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                child: Text(
+                  '${b.future} future classes · ${b.expectedTotal} expected conducted. Semester bunks are estimates, not guaranteed.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+              if (b.pending > 0)
+                _panel(
+                  context,
+                  Text(
+                    '${b.pending} unresolved lectures count as possible absences for bunk safety.',
+                  ),
+                  color: colors.surfaceContainerLow,
+                ),
+              if (!b.historyKnown)
+                _panel(
+                  context,
+                  const Text(
+                    'Earlier aggregate attendance is unknown. Resolve it before relying on advice.',
+                  ),
+                ),
+              if (b.recoveryPossible == false)
+                _panel(
+                  context,
+                  Text(
+                    '${b.pending > 0 ? 'Worst case if pending classes were missed' : 'Attendance shortage'}: even attending every remaining scheduled class reaches only ${_percent(b.maximum)}.',
+                    style: TextStyle(color: colors.error),
+                  ),
+                  color: colors.errorContainer,
+                ),
+              if (recovery != null && recovery > 0)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    'Attend the next $recovery consecutive classes to reach ${subject.threshold}% (worst case for pending records).',
+                  ),
+                ),
+              if (data.preferences[id]?.cutoff.isNotEmpty == true) ...[
+                Text(
+                  'Earlier totals before ${data.preferences[id]!.cutoff}: ${data.preferences[id]!.priorPresent} present, ${data.preferences[id]!.priorAbsent} absent',
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => baselineForm(context, ref, data, subject),
+                  icon: const Icon(Icons.edit_calendar),
+                  label: const Text('Correct legacy earlier totals'),
+                ),
+              ],
+              _section(context, 'Manage subject'),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.history),
+                  title: const Text('Previous attendance'),
+                  subtitle: Text(
+                    previous.isEmpty
+                        ? 'View or correct records'
+                        : '${previous.length} previous lectures pending',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/subject/$id/history'),
+                ),
+              ),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.calendar_month_outlined),
+                  title: const Text('Edit weekly classes'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/timetable?subject=$id'),
+                ),
+              ),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.add_circle_outline),
+                  title: const Text('Add extra class'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => extraForm(context, ref, term, subject),
+                ),
+              ),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.delete_outline),
+                  title: Text(
+                    'Delete subject',
+                    style: TextStyle(color: colors.error),
+                  ),
+                  onTap: () async {
+                    if (await confirm(
+                          context,
+                          'Delete ${subject.code}?',
+                          'This permanently deletes its timetable and attendance records.',
+                          action: 'Delete',
+                        ) &&
+                        context.mounted) {
+                      final router = GoRouter.of(context);
+                      if (await mutate(
+                        context,
+                        ref,
+                        (repo) => repo.deleteSubject(id),
+                      )) {
+                        router.go('/subjects');
+                      }
+                    }
+                  },
+                ),
+              ),
+            ],
+          );
+        }),
+      ),
+    );
+  }
+}
+
+class SubjectHistoryScreen extends ConsumerStatefulWidget {
+  const SubjectHistoryScreen({
+    super.key,
+    required this.id,
+    this.initialPending = false,
+  });
+  final int id;
+  final bool initialPending;
+  @override
+  ConsumerState<SubjectHistoryScreen> createState() =>
+      _SubjectHistoryScreenState();
+}
+
+class _SubjectHistoryScreenState extends ConsumerState<SubjectHistoryScreen> {
+  late bool _onlyPending = widget.initialPending;
+  @override
+  Widget build(BuildContext context) {
+    final now = ref.watch(clockProvider).asData?.value ?? DateTime.now();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Previous attendance')),
+      body: SafeArea(
+        child: _content(ref, (data) {
+          final matches = data.subjects.where((s) => s.id == widget.id);
+          if (matches.isEmpty) {
+            return const Center(
+              child: Text('Subject not found in active semester.'),
+            );
+          }
+          final subject = matches.first;
+          final previous = data.previousPending(now, subjectId: subject.id);
+          final rows = data
+              .forSubject(subject.id)
+              .where(
+                (l) =>
+                    l.day.compareTo(dayKey(now)) < 0 ||
+                    hasStarted(l.day, l.startMinute, now) ||
+                    (l.day == dayKey(now) && l.status == 'cancelled'),
+              )
+              .where((l) => !_onlyPending || l.status == 'pending')
+              .toList()
+              .reversed
+              .toList();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${subject.code} · ${subject.name}',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 8),
+                    if (previous.isNotEmpty)
+                      FilledButton.icon(
+                        onPressed: () => markPrevious(context, ref, previous),
+                        icon: const Icon(Icons.done_all),
+                        label: Text('Mark ${previous.length} previous present'),
+                      ),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('All records'),
+                          selected: !_onlyPending,
+                          onSelected: (_) =>
+                              setState(() => _onlyPending = false),
+                        ),
+                        ChoiceChip(
+                          label: const Text('Unmarked'),
+                          selected: _onlyPending,
+                          onSelected: (_) =>
+                              setState(() => _onlyPending = true),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: rows.isEmpty
+                    ? const Center(
+                        child: Text('No matching attendance records.'),
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                        itemCount: rows.length,
+                        itemBuilder: (context, index) {
+                          final lecture = rows[index];
+                          return _panel(
+                            context,
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(lecture.day),
+                                  subtitle: Text(
+                                    '${timeLabel(lecture.startMinute)}–${timeLabel(lecture.endMinute)} · ${_titleStatus(lecture, now)}',
+                                  ),
+                                  trailing: const Icon(Icons.edit_outlined),
+                                  onTap: () => _lectureActions(
+                                    context,
+                                    ref,
+                                    lecture,
+                                    now,
+                                  ),
+                                ),
+                                if (lecture.status == 'pending')
+                                  QuickAttendance(lecture: lecture, now: now),
+                              ],
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 4,
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          );
+        }),
+      ),
+    );
+  }
+}
+
+class SetupScreen extends ConsumerWidget {
+  const SetupScreen({super.key});
+  Future<void> _newTerm(BuildContext context, WidgetRef ref) async {
+    final now = DateTime.now();
+    final values = await askFields(
+      context,
+      'New semester',
+      [
+        const FieldSpec('title', 'Semester name', hint: 'Mining · Semester 6'),
+        FieldSpec('start', 'Start date', initial: dayKey(now), kind: 'date'),
+        FieldSpec(
+          'end',
+          'End date',
+          initial: dayKey(now.add(const Duration(days: 120))),
+          kind: 'date',
+        ),
+      ],
+      note:
+          'Previous semesters are preserved. You can switch back at any time.',
+    );
+    if (values == null || !context.mounted) {
+      return;
+    }
+    await mutate(
+      context,
+      ref,
+      (repo) => repo.createSemester(
+        values['title']!,
+        values['start']!,
+        values['end']!,
+      ),
+    );
+  }
+
+  Future<void> _previewAndSave(
+    BuildContext context,
+    WidgetRef ref,
+    TimetableImport input,
+  ) async {
+    final conflicts = timetableConflicts(input);
+    final approved = await showDialog<String>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Review timetable'),
+        content: SizedBox(
+          width: 420,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  input.title,
+                  style: Theme.of(dialog).textTheme.titleMedium,
+                ),
+                Text('${input.start} to ${input.end}'),
+                const SizedBox(height: 12),
+                Text(
+                  '${input.subjects.length} subjects · ${input.slots.length} weekly classes · ${input.holidays.length} holidays',
+                ),
+                if (input.slots.isEmpty)
+                  const Text(
+                    'No weekly classes supplied. Add them manually after import.',
+                  ),
+                if (conflicts.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    '${conflicts.length} timetable overlaps. Check sections and electives before importing.',
+                    style: TextStyle(color: Theme.of(dialog).colorScheme.error),
+                  ),
+                  for (final clash in conflicts.take(20)) Text(clash),
+                  if (conflicts.length > 20)
+                    const Text('Additional overlaps not shown.'),
+                ],
+                const SizedBox(height: 12),
+                for (final subject in input.subjects) ...[
+                  Text(
+                    '${subject.code} · ${subject.name} (${subject.threshold}%)',
+                    style: Theme.of(dialog).textTheme.titleSmall,
+                  ),
+                  for (final slot in input.slots.where(
+                    (slot) => slot.code == subject.code,
+                  ))
+                    Text(
+                      '${weekdays[slot.weekday - 1]} ${timeLabel(slot.start)}–${timeLabel(slot.end)} ${slot.room}',
+                    ),
+                  const SizedBox(height: 6),
+                ],
+                if (input.holidays.isNotEmpty) ...[
+                  const Text('Holidays'),
+                  for (final holiday in input.holidays)
+                    Text('${holiday.day} · ${holiday.label}'),
+                ],
+                const Text(
+                  'Import creates a new semester and preserves earlier semesters. Edit individual subjects and weekly times later.',
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, 'choose'),
+            child: const Text('Choose courses'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, 'new'),
+            child: const Text('Create semester'),
+          ),
+        ],
+      ),
+    );
+    if (approved == null || !context.mounted) {
+      return;
+    }
+    if (approved == 'choose') {
+      final codes = input.subjects.map((s) => s.code).toSet();
+      final chosen = await showDialog<Set<String>>(
+        context: context,
+        builder: (dialog) => StatefulBuilder(
+          builder: (context, setState) => AlertDialog(
+            title: const Text('Select your courses'),
+            content: SizedBox(
+              width: 400,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final s in input.subjects)
+                      CheckboxListTile(
+                        value: codes.contains(s.code),
+                        title: Text(s.code),
+                        subtitle: Text(s.name),
+                        onChanged: (value) => setState(() {
+                          if (value == true) {
+                            codes.add(s.code);
+                          } else {
+                            codes.remove(s.code);
+                          }
+                        }),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: codes.isEmpty
+                    ? null
+                    : () => Navigator.pop(dialog, codes),
+                child: const Text('Review selected'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (chosen != null && context.mounted) {
+        await _previewAndSave(
+          context,
+          ref,
+          TimetableImport(
+            input.title,
+            input.start,
+            input.end,
+            input.subjects.where((s) => chosen.contains(s.code)).toList(),
+            input.slots.where((s) => chosen.contains(s.code)).toList(),
+            input.holidays,
+          ),
+        );
+      }
+    } else {
+      final saved = await mutate(
+        context,
+        ref,
+        (repo) => repo.importTimetable(input),
+      );
+      if (saved && context.mounted) {
+        context.go('/');
+      }
+    }
+  }
+
+  Future<void> _import(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool online,
+  }) async {
+    final values = await askFields(
+      context,
+      online ? 'Download timetable' : 'Import timetable JSON',
+      [
+        FieldSpec(
+          'input',
+          online ? 'Public HTTPS URL' : 'Paste JSON',
+          lines: online ? 1 : 8,
+          hint: online ? 'https://…/sem6.json' : '{"version": 1, …}',
+        ),
+      ],
+      note:
+          'Only use timetable data you trust. Review all courses before saving.',
+      button: 'Preview',
+    );
+    if (values == null || !context.mounted) {
+      return;
+    }
+    TimetableImport? input;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final progress = DialogRoute<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const PopScope(
+        canPop: false,
+        child: Center(child: CircularProgressIndicator()),
+      ),
+    );
+    if (online) {
+      navigator.push(progress);
+    }
+    try {
+      final raw = online
+          ? await downloadTimetable(values['input']!)
+          : values['input']!;
+      input = TimetableImport.parse(raw);
+    } catch (error) {
+      if (context.mounted) {
+        showAttendanceFeedback(
+          ScaffoldMessenger.of(context),
+          error is FormatException ? error.message : 'Import failed: $error',
+        );
+      }
+    } finally {
+      if (online && navigator.mounted && progress.isActive) {
+        navigator.removeRoute(progress);
+      }
+    }
+    if (input != null && context.mounted) {
+      await _previewAndSave(context, ref, input);
+    }
+  }
+
+  Future<void> _importFile(BuildContext context, WidgetRef ref) async {
+    try {
+      final raw = await AttendXPlatform.openFile();
+      if (raw != null && context.mounted) {
+        await _previewAndSave(context, ref, TimetableImport.parse(raw));
+      }
+    } catch (error) {
+      if (context.mounted) {
+        showAttendanceFeedback(
+          ScaffoldMessenger.of(context),
+          'File import failed: $error',
+        );
+      }
+    }
+  }
+
+  Future<String?> _download(BuildContext context, String url) async {
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final route = DialogRoute<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const PopScope(
+        canPop: false,
+        child: Center(child: CircularProgressIndicator()),
+      ),
+    );
+    navigator.push(route);
+    try {
+      return await downloadTimetable(url);
+    } finally {
+      if (navigator.mounted && route.isActive) {
+        navigator.removeRoute(route);
+      }
+    }
+  }
+
+  Future<void> _catalog(BuildContext context, WidgetRef ref) async {
+    const configured = String.fromEnvironment('ATTENDX_CATALOG_URL');
+    var url = configured;
+    if (url.isEmpty) {
+      final values = await askFields(
+        context,
+        'Campus timetable catalog',
+        [const FieldSpec('url', 'Verified catalog HTTPS URL')],
+        note:
+            'No live IIT (BHU) timetable catalog has been configured in this build. Use a verified URL or manual setup.',
+        button: 'Load',
+      );
+      if (values == null || !context.mounted) {
+        return;
+      }
+      url = values['url']!;
+    }
+    try {
+      final raw = await _download(context, url);
+      if (raw == null || !context.mounted) {
+        return;
+      }
+      final entries = parseCatalog(raw);
+      final departments = entries.map((e) => e.branch).toSet().toList()..sort();
+      final department = await showDialog<String>(
+        context: context,
+        builder: (dialog) => SimpleDialog(
+          title: const Text('Select department'),
+          children: [
+            for (final name in departments)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(dialog, name),
+                child: Text(name),
+              ),
+          ],
+        ),
+      );
+      if (department == null || !context.mounted) {
+        return;
+      }
+      final matching = entries.where((e) => e.branch == department).toList();
+      final years =
+          matching.map((e) => (int.parse(e.semester) + 1) ~/ 2).toSet().toList()
+            ..sort();
+      final year = await showDialog<int>(
+        context: context,
+        builder: (dialog) => SimpleDialog(
+          title: const Text('Select academic year'),
+          children: [
+            for (final value in years)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(dialog, value),
+                child: Text('Year $value'),
+              ),
+          ],
+        ),
+      );
+      if (year == null || !context.mounted) {
+        return;
+      }
+      final choices = matching
+          .where((e) => (int.parse(e.semester) + 1) ~/ 2 == year)
+          .toList();
+      final selected = choices.length == 1
+          ? choices.single
+          : await showDialog<CatalogEntry>(
+              context: context,
+              builder: (dialog) => SimpleDialog(
+                title: const Text('Choose semester / section'),
+                children: [
+                  for (final entry in choices)
+                    SimpleDialogOption(
+                      onPressed: () => Navigator.pop(dialog, entry),
+                      child: Text(entry.label),
+                    ),
+                ],
+              ),
+            );
+      if (selected == null || !context.mounted) {
+        return;
+      }
+      final timetable = await _download(context, selected.url);
+      if (timetable != null && context.mounted) {
+        await _previewAndSave(context, ref, TimetableImport.parse(timetable));
+      }
+    } catch (error) {
+      if (context.mounted) {
+        showAttendanceFeedback(
+          ScaffoldMessenger.of(context),
+          'Catalog import failed: $error',
+        );
+      }
+    }
+  }
+
+  Future<void> _importTable(BuildContext context, WidgetRef ref) async {
+    final now = DateTime.now();
+    final values = await askFields(
+      context,
+      'Paste timetable rows',
+      [
+        const FieldSpec('title', 'Semester name', hint: 'Mining · Semester 6'),
+        FieldSpec(
+          'start',
+          'First teaching day',
+          initial: dayKey(now),
+          kind: 'date',
+        ),
+        FieldSpec(
+          'end',
+          'Last teaching day',
+          initial: dayKey(now.add(const Duration(days: 120))),
+          kind: 'date',
+        ),
+        const FieldSpec(
+          'subjects',
+          'Subjects: code | name | threshold (optional)',
+          lines: 5,
+          hint: 'DEMO101 | Example course | 75',
+        ),
+        const FieldSpec(
+          'slots',
+          'Classes: code | day | start | end | room',
+          lines: 6,
+          optional: true,
+          hint: 'DEMO101 | Mon | 09:00 | 10:00 | Room 1',
+        ),
+        const FieldSpec(
+          'holidays',
+          'Holidays: date | name',
+          lines: 3,
+          optional: true,
+          hint: '2027-01-26 | Republic Day',
+        ),
+      ],
+      note:
+          'Paste spreadsheet cells separated by tabs, or use | as shown. One record per line, no headings. Use 24-hour times and only your own elective/lab sections.',
+      button: 'Preview',
+    );
+    if (values == null || !context.mounted) {
+      return;
+    }
+    try {
+      final input = parseTabularTimetable(
+        title: values['title']!,
+        start: values['start']!,
+        end: values['end']!,
+        subjects: values['subjects']!,
+        slots: values['slots']!,
+        holidays: values['holidays']!,
+      );
+      await _previewAndSave(context, ref, input);
+    } on FormatException catch (error) {
+      if (context.mounted) {
+        showAttendanceFeedback(ScaffoldMessenger.of(context), error.message);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
+    appBar: AppBar(title: const Text('Semester & subjects')),
+    body: SafeArea(
+      child: _content(ref, (data) {
+        final term = data.term;
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            _section(context, 'Semester setup'),
+            if (term != null) ...[
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.school_outlined),
+                  title: Text(term.title),
+                  subtitle: Text('${term.startDay} to ${term.endDay}'),
+                  trailing: const Chip(label: Text('Active')),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () async {
+                  if (await confirm(
+                        context,
+                        'Archive semester?',
+                        'All attendance and timetable records will remain on this device. You can reactivate the semester at any time.',
+                        action: 'Archive',
+                      ) &&
+                      context.mounted) {
+                    await mutate(
+                      context,
+                      ref,
+                      (repo) => repo.archiveSemester(term.id),
+                    );
+                  }
+                },
+                icon: const Icon(Icons.archive_outlined),
+                label: const Text('Archive semester'),
+              ),
+            ],
+            FilledButton.icon(
+              onPressed: () => _catalog(context, ref),
+              icon: const Icon(Icons.school_outlined),
+              label: const Text('Choose from campus catalog'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => _importFile(context, ref),
+              icon: const Icon(Icons.file_open),
+              label: const Text('Import timetable file'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => _newTerm(context, ref),
+              icon: const Icon(Icons.add),
+              label: const Text('Create semester manually'),
+            ),
+            Card(
+              child: ExpansionTile(
+                title: const Text('More import options'),
+                leading: const Icon(Icons.more_horiz),
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.table_chart_outlined),
+                    title: const Text('Paste timetable rows'),
+                    onTap: () => _importTable(context, ref),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.data_object),
+                    title: const Text('Paste timetable JSON'),
+                    onTap: () => _import(context, ref, online: false),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.download_outlined),
+                    title: const Text('Download timetable from URL'),
+                    onTap: () => _import(context, ref, online: true),
+                  ),
+                ],
+              ),
+            ),
+            if (data.terms.any((t) => !t.active)) ...[
+              _section(context, 'Previous semesters'),
+              for (final previous in data.terms.where((t) => !t.active))
+                Card(
+                  child: ListTile(
+                    title: Text(previous.title),
+                    subtitle: Text(
+                      '${previous.startDay} to ${previous.endDay}',
+                    ),
+                    trailing: const Icon(Icons.swap_horiz),
+                    onTap: () async {
+                      if (await confirm(
+                            context,
+                            'Switch semester?',
+                            'Activate ${previous.title}?',
+                          ) &&
+                          context.mounted) {
+                        await mutate(
+                          context,
+                          ref,
+                          (repo) => repo.activateSemester(previous.id),
+                        );
+                      }
+                    },
+                  ),
+                ),
+            ],
+            if (term != null) ...[
+              _section(
+                context,
+                'Subjects',
+                subtitle:
+                    'Lectures are the default. For optional tutorial/practical tracks, use an independent code such as MN321-T or MN321-P.',
+              ),
+              for (final subject in data.subjects)
+                Card(
+                  child: ListTile(
+                    title: Text('${subject.code} · ${subject.name}'),
+                    subtitle: Text(
+                      'Attendance requirement: ${subject.threshold}%',
+                    ),
+                    onTap: () =>
+                        subjectForm(context, ref, term, subject: subject),
+                    trailing: IconButton(
+                      tooltip: 'Delete subject',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () async {
+                        if (await confirm(
+                              context,
+                              'Delete ${subject.code}?',
+                              'This permanently deletes the subject, timetable slots and all its attendance records.',
+                              action: 'Delete',
+                            ) &&
+                            context.mounted) {
+                          await mutate(
+                            context,
+                            ref,
+                            (repo) => repo.deleteSubject(subject.id),
+                          );
+                        }
+                      },
+                    ),
+                  ),
+                ),
+              FilledButton.tonalIcon(
+                onPressed: () => subjectForm(context, ref, term),
+                icon: const Icon(Icons.add),
+                label: const Text('Add subject'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => context.push('/timetable'),
+                icon: const Icon(Icons.calendar_month_outlined),
+                label: const Text('Set up weekly timetable'),
+              ),
+            ],
+            _section(context, 'Privacy'),
+            const Text(
+              'No account, no cloud sync. The SQLite database stays on this device. Uninstalling or clearing app data can remove your records.',
+            ),
+          ],
+        );
+      }),
+    ),
+  );
+}
+
+class TimetableScreen extends ConsumerWidget {
+  const TimetableScreen({super.key, this.subjectId});
+  final int? subjectId;
+  Future<void> _addSlot(
+    BuildContext context,
+    WidgetRef ref,
+    SemesterSnapshot data,
+    TermRow term,
+  ) async {
+    final matches = data.subjects.where((s) => s.id == subjectId);
+    final subject = subjectId == null
+        ? await chooseSubject(context, data.subjects)
+        : matches.isEmpty
+        ? null
+        : matches.first;
+    if (subject == null || !context.mounted) {
+      return;
+    }
+    final values = await askFields(
+      context,
+      'Weekly slot · ${subject.code}',
+      [
+        FieldSpec(
+          'weekday',
+          'Day of week',
+          initial: '${DateTime.now().weekday}',
+          kind: 'weekday',
+        ),
+        const FieldSpec('start', 'Start time', initial: '09:00', kind: 'time'),
+        const FieldSpec('end', 'End time', initial: '10:00', kind: 'time'),
+        const FieldSpec('room', 'Room (optional)', optional: true),
+        FieldSpec(
+          'effective',
+          'Effective from',
+          initial: term.startDay,
+          kind: 'date',
+        ),
+      ],
+      note:
+          'Past occurrences from the effective date are generated as unmarked. For a schedule change, use the actual effective date.',
+    );
+    if (values == null || !context.mounted) {
+      return;
+    }
+    await mutate(
+      context,
+      ref,
+      (repo) => repo.addSlot(
+        term,
+        subject.id,
+        int.parse(values['weekday']!),
+        parseTime(values['start']!),
+        parseTime(values['end']!),
+        values['room']!,
+        values['effective']!,
+      ),
+    );
+  }
+
+  Future<void> _holiday(
+    BuildContext context,
+    WidgetRef ref,
+    TermRow term,
+  ) async {
+    final today = dayKey(DateTime.now());
+    final initial = today.compareTo(term.startDay) < 0
+        ? term.startDay
+        : today.compareTo(term.endDay) > 0
+        ? term.endDay
+        : today;
+    final values = await askFields(
+      context,
+      'Add holiday',
+      [
+        FieldSpec('day', 'Date', initial: initial, kind: 'date'),
+        const FieldSpec('label', 'Holiday name'),
+      ],
+      note:
+          'Unmarked timetable lectures on this day are removed. Marked records and extra lectures are preserved.',
+    );
+    if (values == null || !context.mounted) {
+      return;
+    }
+    await mutate(
+      context,
+      ref,
+      (repo) => repo.addHoliday(term, values['day']!, values['label']!),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
+    appBar: AppBar(title: const Text('Timetable')),
+    bottomNavigationBar: subjectId == null ? const ProductNav(index: 2) : null,
+    body: SafeArea(
+      child: _content(ref, (data) {
+        final term = data.term;
+        if (term == null) {
+          return Center(
+            child: FilledButton(
+              onPressed: () => context.push('/setup'),
+              child: const Text('Set up semester first'),
+            ),
+          );
+        }
+        final slots = data.slots
+            .where((s) => subjectId == null || s.subjectId == subjectId)
+            .toList();
+        final matches = data.subjects.where((s) => s.id == subjectId);
+        if (subjectId != null && matches.isEmpty) {
+          return const Center(child: Text('Subject not found.'));
+        }
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(
+              subjectId == null ? term.title : matches.first.name,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            _section(
+              context,
+              'Weekly schedule',
+              subtitle: 'Tap a class to edit its day or time.',
+            ),
+            if (slots.isEmpty) const Text('No weekly classes yet.'),
+            for (var day = 1; day <= 7; day++)
+              if (slots.any((s) => s.weekday == day)) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 12, bottom: 4),
+                  child: Text(
+                    weekdays[day - 1],
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                for (final slot in slots.where((s) => s.weekday == day))
+                  Card(
+                    child: ListTile(
+                      title: Text(
+                        data.subjects
+                            .firstWhere((s) => s.id == slot.subjectId)
+                            .name,
+                      ),
+                      subtitle: Text(
+                        '${data.subjects.firstWhere((s) => s.id == slot.subjectId).code} · ${timeLabel(slot.startMinute)}–${timeLabel(slot.endMinute)}${slot.room.isEmpty ? '' : ' · ${slot.room}'}',
+                      ),
+                      onTap: () async {
+                        final values = await askFields(
+                          context,
+                          'Edit weekly class',
+                          [
+                            FieldSpec(
+                              'weekday',
+                              'Day of week',
+                              initial: '${slot.weekday}',
+                              kind: 'weekday',
+                            ),
+                            FieldSpec(
+                              'start',
+                              'Start time',
+                              initial: timeLabel(slot.startMinute),
+                              kind: 'time',
+                            ),
+                            FieldSpec(
+                              'end',
+                              'End time',
+                              initial: timeLabel(slot.endMinute),
+                              kind: 'time',
+                            ),
+                            FieldSpec(
+                              'room',
+                              'Room',
+                              initial: slot.room,
+                              optional: true,
+                            ),
+                          ],
+                          note:
+                              'Changes take effect tomorrow. Today and prior attendance stay unchanged.',
+                        );
+                        if (values != null && context.mounted) {
+                          await mutate(
+                            context,
+                            ref,
+                            (repo) => repo.editSlot(
+                              term,
+                              slot,
+                              int.parse(values['weekday']!),
+                              parseTime(values['start']!),
+                              parseTime(values['end']!),
+                              values['room']!,
+                              DateTime.now(),
+                            ),
+                          );
+                        }
+                      },
+                      trailing: IconButton(
+                        tooltip: 'Retire weekly slot',
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () async {
+                          if (await confirm(
+                                context,
+                                'Retire weekly slot?',
+                                'Future unstarted, unmarked occurrences are removed. Past and marked records are kept. Add a replacement slot if the timetable changed.',
+                                action: 'Retire',
+                              ) &&
+                              context.mounted) {
+                            await mutate(
+                              context,
+                              ref,
+                              (repo) =>
+                                  repo.retireSlot(slot.id, DateTime.now()),
+                            );
+                          }
+                        },
+                      ),
+                    ),
+                  ),
+              ],
+            FilledButton.icon(
+              onPressed: data.subjects.isEmpty
+                  ? null
+                  : () => _addSlot(context, ref, data, term),
+              icon: const Icon(Icons.add),
+              label: const Text('Add weekly class'),
+            ),
+            if (subjectId == null)
+              OutlinedButton.icon(
+                onPressed: data.subjects.isEmpty
+                    ? null
+                    : () async {
+                        final subject = await chooseSubject(
+                          context,
+                          data.subjects,
+                        );
+                        if (subject != null && context.mounted) {
+                          await extraForm(context, ref, term, subject);
+                        }
+                      },
+                icon: const Icon(Icons.event_available),
+                label: const Text('Add extra lecture'),
+              ),
+            if (data.subjects.isEmpty)
+              TextButton(
+                onPressed: () => context.push('/setup'),
+                child: const Text('Add subjects first'),
+              ),
+            if (subjectId == null) ...[
+              _section(
+                context,
+                'Holidays',
+                subtitle:
+                    'Holiday dates suppress recurring lectures, not manually added extra lectures.',
+              ),
+              for (final holiday in data.holidays)
+                Card(
+                  child: ListTile(
+                    title: Text(holiday.label),
+                    subtitle: Text(holiday.day),
+                    trailing: IconButton(
+                      tooltip: 'Remove holiday',
+                      icon: const Icon(Icons.close),
+                      onPressed: () async {
+                        if (await confirm(
+                              context,
+                              'Remove holiday?',
+                              'Unmarked weekly classes may be generated again.',
+                              action: 'Remove',
+                            ) &&
+                            context.mounted) {
+                          await mutate(
+                            context,
+                            ref,
+                            (repo) => repo.removeHoliday(holiday.id),
+                          );
+                        }
+                      },
+                    ),
+                  ),
+                ),
+              OutlinedButton.icon(
+                onPressed: () => _holiday(context, ref, term),
+                icon: const Icon(Icons.add),
+                label: const Text('Add holiday'),
+              ),
+            ],
+          ],
+        );
+      }),
+    ),
+  );
+}

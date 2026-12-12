@@ -1,0 +1,10 @@
+# Release procedure — do not distribute unverified builds
+
+1. Complete QA_CHECKLIST.md and verified catalog publication first. Set a unique increasing version/build number in the existing pubspec.yaml before production distribution.
+2. Create and secure your own upload/release keystore. Do not share the private key or passwords in chat, GitHub or ZIP archives. Follow official Flutter Android signing instructions: https://docs.flutter.dev/deployment/android#sign-the-app . Configure android/key.properties and the `release` signing configuration in android/app/build.gradle.kts. Ensure the release build type actually uses that signing configuration, not the debug key. Do not commit key.properties or keystore.
+3. Build from PowerShell after verification: `powershell -ExecutionPolicy Bypass -File .\install_v1.ps1 -Release -CatalogUrl 'https://raw.githubusercontent.com/OWNER/REPO/main/catalog.json'` (replace with the real verified catalog URL). The installer performs the debug build and testing gates first. It checks presence of signing config but cannot prove key identity; inspect Gradle config and verify the produced APK separately.
+4. The APK should be under build/app/outputs/flutter-apk/app-release.apk. Use Android SDK `apksigner verify --print-certs` on it and confirm the certificate matches the intended release key. Verify the version and package name. For a Play Store release, follow Flutter's app bundle procedure instead.
+5. A release-signed APK generally cannot update an existing debug-signed app with a different signing certificate. Test on a separate device/profile first; export and validate a backup before any required uninstall, then restore. Never advise clearing attendance to solve a build issue.
+6. Publish only the verified signed artifact and a clear version/changelog; keep release keys secure and retain the ability to update. Include privacy information: local attendance data, no account, timetable download, user-controlled export and notification permissions.
+
+No signing credentials, beta results, hosted production catalog, verified release APK or actual publication are included in this package.

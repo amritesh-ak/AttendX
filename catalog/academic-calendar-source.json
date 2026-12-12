@@ -1,0 +1,12 @@
+{
+  "session": "2026-27 even",
+  "status": "partial, not a usable production calendar",
+  "verified": {
+    "teachingStart": "2027-01-05",
+    "scheduledTimetablePortalOpening": "2026-12-18",
+    "source": "https://www.iitbhu.ac.in/contents/institute/dean/doaa/doc/calendar_26-27_odd.pdf"
+  },
+  "pendingVerification": ["Teaching end", "All teaching suspension dates", "Official holiday list", "Special working days", "Department timetable and course sections"],
+  "officialCalendarIndex": "https://iitbhu.ac.in/dean/doaa/calendar",
+  "note": "Do not publish this as a complete calendar. Obtain and verify the official even-semester PDF and notices before populating timetable JSON. No fabricated timetable entries."
+}

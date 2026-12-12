@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "timetables": [
+    {
+      "branch": "Example branch (NOT official IIT BHU data)",
+      "semester": 6,
+      "section": "Example section",
+      "url": "https://example.invalid/timetable.sample.json"
+    }
+  ]
+}

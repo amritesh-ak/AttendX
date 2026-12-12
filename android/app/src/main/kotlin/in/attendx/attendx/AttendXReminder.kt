@@ -1,0 +1,108 @@
+package `in`.attendx.attendx
+
+import android.Manifest
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Native scheduling of an explicit, locally computed queue. No attendance is mutated. */
+class AttendXReminder : BroadcastReceiver() {
+    companion object {
+        private const val CHANNEL = "attendx_attendance_v1"
+        private const val ACTION = "in.attendx.attendx.REMIND"
+        private fun prefs(c: Context) = c.getSharedPreferences("attendx_reminder", Context.MODE_PRIVATE)
+        fun mask(c: Context): Int = prefs(c).getInt("mask", if (prefs(c).getInt("minute", -1) >= 0) 7 else 0)
+        fun lead(c: Context): Int = prefs(c).getInt("lead", 10)
+        private fun enabled(c: Context, event: JSONObject): Boolean {
+            val flag = when (event.optString("kind")) { "pre" -> 1; "daily" -> 2; "low" -> 4; else -> 0 }
+            return (mask(c) and flag) != 0
+        }
+        private fun due(c: Context, event: JSONObject): Long = if (event.optString("kind") == "pre")
+            event.optLong("expires") - lead(c) * 60_000L else event.optLong("at")
+        private fun cancelNotice(c: Context, id: String) {
+            val manager = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.cancel(id, 8204)
+            manager.cancel(id.hashCode()) // remove notices from older builds too
+        }
+        private fun alarm(c: Context) = PendingIntent.getBroadcast(c, 8201,
+            Intent(c, AttendXReminder::class.java).setAction(ACTION), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        private fun rows(c: Context): List<JSONObject> = try {
+            val json = JSONArray(prefs(c).getString("plan", "[]") ?: "[]")
+            (0 until json.length()).map { json.getJSONObject(it) }
+        } catch (_: Exception) { emptyList() }
+        fun set(c: Context, mask: Int, lead: Int) {
+            require(mask in 0..7 && lead in listOf(5, 10, 15, 30))
+            prefs(c).edit().putInt("mask", mask).putInt("lead", lead).apply()
+            rows(c).filterNot { enabled(c, it) }.forEach { cancelNotice(c, it.optString("id")) }
+            if (mask == 0) (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancelAll()
+            schedule(c)
+        }
+        fun sync(c: Context, json: String) {
+            require(json.length <= 2_000_000)
+            val parsed = JSONArray(json)
+            require(parsed.length() <= 5000)
+            val nextIds = (0 until parsed.length()).map { parsed.getJSONObject(it).optString("id") }.toSet()
+            // Dismiss notices for cancellations, resolved days, recovered subjects and archived semesters.
+            rows(c).filter { it.optString("id") !in nextIds }.forEach { cancelNotice(c, it.optString("id")) }
+            prefs(c).edit().putString("plan", json).apply()
+            schedule(c)
+        }
+        private fun sent(c: Context): MutableSet<String> = prefs(c).getStringSet("sent", emptySet())!!.toMutableSet()
+        fun schedule(c: Context) {
+            val manager = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val pi = alarm(c)
+            manager.cancel(pi)
+            if (mask(c) == 0) return
+            val now = System.currentTimeMillis()
+            val delivered = sent(c)
+            val events = rows(c).filter { enabled(c, it) && it.optLong("expires") > now && !delivered.contains(it.optString("id")) }
+            val next = events.minOfOrNull { due(c, it) } ?: return
+            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, maxOf(next, now + 500), pi)
+        }
+    }
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_TIME_CHANGED || intent.action == Intent.ACTION_TIMEZONE_CHANGED) {
+            // Wall-clock schedule may now be invalid. Reopening the app rebuilds it.
+            (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancelAll()
+            prefs(context).edit().remove("plan").apply(); schedule(context); return
+        }
+        if (intent.action != ACTION) { schedule(context); return }
+        if (mask(context) == 0) return
+        val now = System.currentTimeMillis()
+        val delivered = sent(context)
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val allowed = (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) && manager.areNotificationsEnabled()
+        if (allowed) {
+            if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel(CHANNEL, "Attendance and classes", NotificationManager.IMPORTANCE_DEFAULT))
+            val open = PendingIntent.getActivity(context, 8202, Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            for (event in rows(context)) {
+                val id = event.optString("id")
+                if (!enabled(context, event) || due(context, event) > now || event.optLong("expires") <= now || !delivered.add(id)) continue
+                val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, CHANNEL) else Notification.Builder(context)
+                builder.setSmallIcon(R.drawable.attendx_notification).setContentTitle(event.optString("title"))
+                    .setContentText(event.optString("body")).setStyle(Notification.BigTextStyle().bigText(event.optString("body")))
+                    .setContentIntent(open).setAutoCancel(true)
+                if (Build.VERSION.SDK_INT >= 26) builder.setTimeoutAfter(event.optLong("expires") - now)
+                manager.notify(id, 8204, builder.build())
+            }
+        } else {
+            // Avoid a retry loop while permission is denied.
+            rows(context).filter { enabled(context, it) && due(context, it) <= now }.forEach { delivered.add(it.optString("id")) }
+        }
+        // Retain delivered keys still in the queue; bound storage across semesters.
+        if (delivered.size > 10000) delivered.retainAll(rows(context).map { it.optString("id") }.toSet())
+        prefs(context).edit().putStringSet("sent", delivered).apply()
+        schedule(context)
+    }
+}

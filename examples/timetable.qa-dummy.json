@@ -1,0 +1,151 @@
+{
+  "version": 1,
+  "semester": "TEST ONLY - Mining 3rd Year (fictional QA semester)",
+  "start": "2026-10-19",
+  "end": "2027-01-31",
+  "subjects": [
+    {
+      "code": "DEMO301",
+      "name": "Surface Mining (Demo)",
+      "threshold": 75
+    },
+    {
+      "code": "DEMO302",
+      "name": "Rock Mechanics (Demo)",
+      "threshold": 75
+    },
+    {
+      "code": "DEMO303",
+      "name": "Mine Surveying (Demo)",
+      "threshold": 75
+    },
+    {
+      "code": "DEMO304",
+      "name": "Mining Machinery (Demo)",
+      "threshold": 75
+    },
+    {
+      "code": "DEMO305",
+      "name": "Underground Mining (Demo)",
+      "threshold": 75
+    }
+  ],
+  "slots": [
+    {
+      "code": "DEMO301",
+      "weekday": 1,
+      "start": "09:00",
+      "end": "10:00",
+      "room": "Demo Room 101"
+    },
+    {
+      "code": "DEMO302",
+      "weekday": 1,
+      "start": "10:00",
+      "end": "11:00",
+      "room": "Demo Room 102"
+    },
+    {
+      "code": "DEMO303",
+      "weekday": 2,
+      "start": "09:00",
+      "end": "10:00",
+      "room": "Demo Room 103"
+    },
+    {
+      "code": "DEMO304",
+      "weekday": 2,
+      "start": "11:00",
+      "end": "12:00",
+      "room": "Demo Room 104"
+    },
+    {
+      "code": "DEMO305",
+      "weekday": 3,
+      "start": "11:00",
+      "end": "12:00",
+      "room": "Demo Room 105"
+    },
+    {
+      "code": "DEMO303",
+      "weekday": 4,
+      "start": "09:00",
+      "end": "10:00",
+      "room": "Demo Room 103"
+    },
+    {
+      "code": "DEMO304",
+      "weekday": 4,
+      "start": "11:00",
+      "end": "12:00",
+      "room": "Demo Room 104"
+    },
+    {
+      "code": "DEMO305",
+      "weekday": 5,
+      "start": "09:00",
+      "end": "10:00",
+      "room": "Demo Room 105"
+    },
+    {
+      "code": "DEMO303",
+      "weekday": 5,
+      "start": "11:00",
+      "end": "12:00",
+      "room": "Demo Room 103"
+    },
+    {
+      "code": "DEMO302",
+      "weekday": 6,
+      "start": "09:00",
+      "end": "10:00",
+      "room": "Demo Room 102"
+    },
+    {
+      "code": "DEMO302",
+      "weekday": 6,
+      "start": "10:00",
+      "end": "11:00",
+      "room": "Demo Room 102"
+    },
+    {
+      "code": "DEMO304",
+      "weekday": 6,
+      "start": "11:00",
+      "end": "12:00",
+      "room": "Demo Room 104"
+    },
+    {
+      "code": "DEMO305",
+      "weekday": 6,
+      "start": "14:00",
+      "end": "15:00",
+      "room": "Demo Room 105"
+    },
+    {
+      "code": "DEMO301",
+      "weekday": 6,
+      "start": "21:00",
+      "end": "22:00",
+      "room": "Demo Room 101"
+    }
+  ],
+  "holidays": [
+    {
+      "date": "2026-11-04",
+      "label": "Fictional QA suspension"
+    },
+    {
+      "date": "2026-11-20",
+      "label": "Fictional QA suspension"
+    },
+    {
+      "date": "2026-12-25",
+      "label": "Fictional QA suspension"
+    },
+    {
+      "date": "2027-01-13",
+      "label": "Fictional QA suspension"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+DEMO DATA ONLY — not an official IIT BHU timetable. Paste each block separately (without headings).
+
+Subjects:
+DEMO101 | Example course A | 75
+DEMO102 | Example course B | 80
+
+Classes:
+DEMO101 | Mon | 09:00 | 10:00 | Example room
+DEMO102 | Wed | 11:00 | 12:00 | Example room
+
+Holidays:
+2027-01-26 | Example holiday

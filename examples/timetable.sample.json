@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "semester": "SAMPLE ONLY - demonstration semester",
+  "start": "2027-01-05",
+  "end": "2027-04-30",
+  "subjects": [
+    {"code": "DEMO101", "name": "Example subject A", "threshold": 75},
+    {"code": "DEMO102", "name": "Example subject B", "threshold": 75}
+  ],
+  "slots": [
+    {"code": "DEMO101", "weekday": 1, "start": "09:00", "end": "10:00", "room": "Example room"},
+    {"code": "DEMO102", "weekday": 3, "start": "11:00", "end": "12:00", "room": "Example room"}
+  ],
+  "holidays": [
+    {"date": "2027-01-26", "label": "Example holiday"}
+  ]
+}
