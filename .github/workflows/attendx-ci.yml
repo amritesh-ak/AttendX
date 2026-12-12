@@ -7,12 +7,19 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: attendx-ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.44.6'
@@ -21,4 +28,24 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
-      - run: python3 tools/validate_catalog.py examples/catalog.sample.json examples/timetable.qa-dummy.json
+      - run: python3 -m unittest discover -s tools -p 'test_*.py'
+      - run: python3 tools/validate_catalog.py examples/catalog.sample.json examples/timetable.qa-dummy.json catalog/academic-calendar-2026-27-even.json
+      - name: Fetch published timetable branch
+        uses: actions/checkout@v4
+        with:
+          ref: timetable
+          path: .published-timetable
+          persist-credentials: false
+      - run: python3 tools/validate_catalog.py --publication .published-timetable
+      - name: Build QA APK (debug signing, not production)
+        run: flutter build apk --debug
+      - name: Report QA APK size and checksum
+        run: |
+          ls -lh build/app/outputs/flutter-apk/app-debug.apk
+          sha256sum build/app/outputs/flutter-apk/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AttendX-debug-qa-${{ github.sha }}
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

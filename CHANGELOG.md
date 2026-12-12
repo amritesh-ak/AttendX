@@ -1,0 +1,20 @@
+# Changelog
+
+## 1.4.0 — release candidate
+
+- Conditional private Android release-signing configuration; no debug signing fallback for release builds.
+- Release signature, APK checksum and per-ABI size verification script.
+- Pause reminder scheduling when notification permission or the notification channel is blocked; do not falsely record undelivered alerts.
+- CI now includes Android debug APK, published timetable-branch validation and Python tool tests.
+- Calendar-to-timetable builder and stricter JSON validation; partial calendars require explicit QA override.
+- Additional Dart regression tests; updated architecture, QA, publishing and release docs.
+- New user-approved monochrome AX logo: launcher (adaptive and legacy), splash, Home header and repository branding.
+- Core attendance math, database schema, dashboard layout and app identifier unchanged.
+
+## 1.3.0
+
+- Public catalog default, department/year picker, retry and empty state handling; CI added.
+
+## 1.2.0
+
+- UI polish, branding, local reminders and verified Android debug checkpoint (51 passing tests).

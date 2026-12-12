@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "academicSession": "2026-27",
+  "term": "even",
+  "scope": "B.Tech. undergraduate teaching calendar",
+  "status": "partial_verified_calendar_not_a_timetable",
+  "source": {
+    "url": "https://iitbhu.ac.in/contents/institute/dean/doaa/doc/calendar_26-27_even.pdf",
+    "publicationDate": "2026-06-15",
+    "page": 1
+  },
+  "start": "2027-01-05",
+  "end": "2027-04-30",
+  "holidays": [
+    {
+      "date": "2027-01-15",
+      "label": "Kashiyatra — teaching suspended"
+    },
+    {
+      "date": "2027-03-05",
+      "label": "Technex — teaching suspended"
+    },
+    {
+      "date": "2027-03-20",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-21",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-22",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-23",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-24",
+      "label": "Intra-semester recess"
+    }
+  ],
+  "examPeriods": [
+    {
+      "label": "Mid-term examinations",
+      "start": "2027-02-22",
+      "end": "2027-02-27",
+      "excludeFromTeachingForecast": false,
+      "note": "Exam dates verified; regular teaching suspension not explicitly stated in calendar. Confirm before excluding."
+    },
+    {
+      "label": "End-semester examinations",
+      "start": "2027-05-03",
+      "end": "2027-05-15",
+      "excludeFromTeachingForecast": false,
+      "note": "Outside teaching dates."
+    }
+  ],
+  "pendingVerification": [
+    "2027 institute holiday list",
+    "Regular teaching suspension during mid-term examinations",
+    "Additional or revised teaching suspensions and special working days",
+    "Official department timetable and elective sections"
+  ],
+  "notes": [
+    "Only explicit festival teaching suspensions and undergraduate recess are in holidays.",
+    "Calendar metadata only: merge start, end and verified holiday rows into each official version 1 timetable JSON when building the dataset. Do not add this file as a timetable catalog entry.",
+    "Do not apply to existing fictional QA semesters."
+  ]
+}

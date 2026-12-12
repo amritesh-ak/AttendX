@@ -10,6 +10,7 @@ import 'catalog_picker.dart';
 import '../core/platform.dart';
 import '../core/repository.dart';
 import '../core/tabular_import.dart';
+import 'branding.dart';
 import 'forms.dart';
 import 'feedback.dart';
 import 'product_screens.dart';
@@ -101,18 +102,7 @@ class HomeScreen extends ConsumerWidget {
     final colors = theme.colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: Text.rich(
-          TextSpan(
-            text: 'Attend',
-            children: [
-              TextSpan(
-                text: 'X',
-                style: TextStyle(color: colors.primary),
-              ),
-            ],
-          ),
-          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
-        ),
+        title: const AttendXWordmark(),
         actions: [
           IconButton(
             tooltip: 'Settings',

@@ -1,12 +1,22 @@
-# AttendX static catalog publishing
+# AttendX timetable publishing
 
-No live GitHub repository is provisioned by this patch. The catalog template is intentionally empty. The example data under examples/ is fictional. Do not publish it as real student data.
+The application defaults to the public catalog in the `timetable` branch of this repository. The current catalog is fictional QA data. Calendar metadata is separate from timetable entries and must not be imported as a timetable.
 
-1. Obtain the official timetable for each department/year and verified teaching dates, holidays/suspensions. Extract only regular lectures by default. If needed, represent elective/section variants as distinct catalog entries. Optional tutorials/practicals are manually added with unique codes (e.g. MN321-T).
-2. Create a public repository you control. Store each course schedule as a version-1 JSON file matching examples/timetable.sample.json. Use actual course codes, names, weekday 1–7, times HH:mm and holidays inside the teaching period. No personal data or authenticated portal links.
-3. Populate catalog.json using examples/catalog.sample.json as the shape: each entry contains branch (department), semester integer, optional section, public HTTPS url. Publish only validated and reviewed files. The catalog should contain the current academic session's applicable timetables. User selects department, then year, then semester/section only if ambiguous. Imported data is cached in SQLite.
-4. Run `python tools/validate_catalog.py catalog/catalog.json` before publishing (local validation checks catalog structure; verify actual hosted files separately). Build with `-CatalogUrl 'https://raw.githubusercontent.com/<owner>/<repo>/main/catalog.json'` in install_v1.ps1. Without a configured catalog, the app offers a trusted HTTPS URL or manual import instead of fake results.
+## Prepare a real timetable when the college publishes it
 
-Official calendar index: https://iitbhu.ac.in/dean/doaa/calendar . The June 15, 2026 odd-semester calendar lists January 5, 2027 as the next teaching start, and December 18, 2026 as the scheduled opening of the timetable portal. The even-semester PDF could not be directly verified during this build. Verify against the original official document rather than trusting an unofficial mirror.
+1. Obtain the official department/year/semester schedule. Extract regular lectures and actual subject codes/names. For conflicting elective or section variants, create distinct reviewed entries or omit optional slots until student selection. Do not include personal data or authenticated URLs.
+2. Prepare a version-1 schedule JSON with `semester` (display name), `subjects`, `slots` as in `examples/timetable.sample.json`. Each weekday is 1 (Monday) to 7 (Sunday); time format is HH:mm. Use `threshold` 75 unless a verified subject criterion differs.
+3. Review `academic-calendar/iitbhu-2026-27-even.json` on the timetable branch. The current snapshot is partial: official holiday list and exam-period teaching suspension still require confirmation. Keep unverified dates out of holidays. Update the source metadata and `pendingVerification` after review; set status to `verified_calendar` only when fully verified.
+4. From main, with both worktrees on disk, use the builder:
 
-Attendance policy: strict editable 75% is used. Older institute documents describe different absence-rounding conventions (2024–25 booklet section 5.4 vs older Appendix 6). Verify which applies to the current cohort and subject before introducing relaxation. This app is not an official attendance record.
+```powershell
+python tools/build_timetable.py path/to/reviewed-schedule.json ../attendx_timetable/academic-calendar/iitbhu-2026-27-even.json --out ../attendx_timetable/timetables/2026-27/even/mining-year3.json
+```
+
+The builder refuses demo data, unreviewed partial calendars by default, and overlapping slots. It merges dates, explicit holidays and exam periods only when `excludeFromTeachingForecast` is true. Its optional `--allow-partial-calendar` is for local QA only. The report gives date-wise counts and strict maximum absences; review all counts before publication.
+
+5. Add a row to `catalog.json` (branch, integer semester, optional section, public raw HTTPS URL). Use URLs rooted at `https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/`.
+6. Run `python tools/validate_catalog.py --publication ../attendx_timetable`. This checks all referenced files and calendars. An empty catalog is valid if no timetables are published. Structural validation does not certify official provenance.
+7. Commit only reviewed data on `timetable` and push. Keep demo entries visibly labelled TEST ONLY or remove them before real student release. Existing students' imported schedules remain local and are not overwritten by a catalog update.
+
+For CI: the main workflow validates the published timetable branch on main pushes or manual runs. If publishing data without a main change, manually run AttendX CI from Actions after the timetable push. No rebuild is needed to publish compatible JSON.

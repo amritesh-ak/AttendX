@@ -1,10 +1,14 @@
 # AttendX
 
+<img src="docs/branding/attendx-logo.svg" alt="AttendX AX logo" width="96" />
+
+[![AttendX CI](https://github.com/amritesh-ak/AttendX/actions/workflows/attendx-ci.yml/badge.svg?branch=main)](https://github.com/amritesh-ak/AttendX/actions/workflows/attendx-ci.yml)
+
 **An offline-first attendance and bunk-planning companion for college students.**
 
 AttendX makes daily attendance tracking quick and turns subject-wise attendance records into actionable decisions. It is being developed for students at IIT (BHU), Varanasi, with an emphasis on accurate calculations, minimal input and local data ownership.
 
-**Current milestone:** v1.2.0 — functional prototype, tested on Android. Official timetable integration and production release are pending.
+**Current milestone:** v1.4.0 release candidate — core app and public demo catalog integration. Production readiness remains subject to build, device and official-data verification.
 
 ## Features
 
@@ -66,7 +70,11 @@ The Gradle wrapper uses a portable distribution URL. On restricted networks, Gra
 
 Import `examples/timetable.qa-dummy.json` through the timetable file or JSON import option. This is fictional QA data, not an official IIT (BHU) timetable. For a new semester, configure a manual timetable or import a verified dataset.
 
-The app uses the public `timetable` branch catalog by default. An optional `ATTENDX_CATALOG_URL` build definition overrides it for development. The hosted dataset is fictional QA data; official IIT (BHU) timetables are not yet published. See `catalog/README.md` and `docs/V13_CATALOG.md`.
+Use **Settings → Semester & subjects → Choose from campus catalog** to download the demo timetable directly from the public `timetable` branch. An optional `ATTENDX_CATALOG_URL` build definition overrides the default for development. Only the fictional dataset is currently available; the upcoming official timetable is pending. See [catalog publishing](catalog/README.md).
+
+## Architecture
+
+See the [architecture diagram and engineering decisions](docs/ARCHITECTURE.md).
 
 ## Project layout
 
@@ -84,7 +92,14 @@ tools/       Validation utilities
 
 ## Verification and roadmap
 
-The v1.2 local checkpoint passed Flutter static analysis, all 51 automated tests and an Android debug APK build. Physical-device reminder reliability, broader beta testing, official timetable/calendar integration, current institute attendance policy verification and production signing remain outstanding. See `docs/qa/QA_V12.md` and `docs/release/RELEASE_V12.md` for additional checks and release guidance.
+The v1.2 checkpoint passed static analysis, 51 automated Dart tests and an Android debug build. V1.3 online catalog import was verified on the development phone. The current CI workflow verifies tests, the published data branch and a debug QA APK. Current workflow results are shown by the badge above; debug artifacts are not signed production releases.
+
+- [Release candidate device QA](docs/qa/QA_V14.md)
+- [Private release signing and build instructions](docs/release/V14_RELEASE.md)
+- [Attendance policy evidence and limitations](docs/ATTENDANCE_POLICY.md)
+- [Timetable publishing pipeline](catalog/README.md)
+
+Official dataset publication, final device QA, owner-managed signing and beta feedback remain release gates. App screenshots will be added from actual device captures, not design mockups.
 
 ## Privacy and disclaimer
 

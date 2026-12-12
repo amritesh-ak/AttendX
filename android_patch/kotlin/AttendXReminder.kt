@@ -57,11 +57,18 @@ class AttendXReminder : BroadcastReceiver() {
             schedule(c)
         }
         private fun sent(c: Context): MutableSet<String> = prefs(c).getStringSet("sent", emptySet())!!.toMutableSet()
+        private fun notificationsAllowed(c: Context): Boolean {
+            val manager = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
+            if (!manager.areNotificationsEnabled()) return false
+            if (Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE) return false
+            return true
+        }
         fun schedule(c: Context) {
             val manager = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             val pi = alarm(c)
             manager.cancel(pi)
-            if (mask(c) == 0) return
+            if (mask(c) == 0 || !notificationsAllowed(c)) return
             val now = System.currentTimeMillis()
             val delivered = sent(c)
             val events = rows(c).filter { enabled(c, it) && it.optLong("expires") > now && !delivered.contains(it.optString("id")) }
@@ -80,7 +87,7 @@ class AttendXReminder : BroadcastReceiver() {
         val now = System.currentTimeMillis()
         val delivered = sent(context)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val allowed = (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) && manager.areNotificationsEnabled()
+        val allowed = notificationsAllowed(context)
         if (allowed) {
             if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel(CHANNEL, "Attendance and classes", NotificationManager.IMPORTANCE_DEFAULT))
             val open = PendingIntent.getActivity(context, 8202, Intent(context, MainActivity::class.java).apply {
@@ -96,10 +103,9 @@ class AttendXReminder : BroadcastReceiver() {
                 if (Build.VERSION.SDK_INT >= 26) builder.setTimeoutAfter(event.optLong("expires") - now)
                 manager.notify(id, 8204, builder.build())
             }
-        } else {
-            // Avoid a retry loop while permission is denied.
-            rows(context).filter { enabled(context, it) && due(context, it) <= now }.forEach { delivered.add(it.optString("id")) }
         }
+        // Blocked notifications are not recorded as delivered. Scheduling pauses until
+        // the next sync or settings change, at which point unexpired notices can resume.
         // Retain delivered keys still in the queue; bound storage across semesters.
         if (delivered.size > 10000) delivered.retainAll(rows(context).map { it.optString("id") }.toSet())
         prefs(context).edit().putStringSet("sent", delivered).apply()
