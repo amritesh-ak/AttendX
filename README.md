@@ -66,7 +66,7 @@ The Gradle wrapper uses a portable distribution URL. On restricted networks, Gra
 
 Import `examples/timetable.qa-dummy.json` through the timetable file or JSON import option. This is fictional QA data, not an official IIT (BHU) timetable. For a new semester, configure a manual timetable or import a verified dataset.
 
-The application supports a static timetable catalog via the optional `ATTENDX_CATALOG_URL` build definition. See `catalog/README.md` for the expected dataset format and publishing workflow. A live official catalog has not yet been provisioned.
+The app uses the public `timetable` branch catalog by default. An optional `ATTENDX_CATALOG_URL` build definition overrides it for development. The hosted dataset is fictional QA data; official IIT (BHU) timetables are not yet published. See `catalog/README.md` and `docs/V13_CATALOG.md`.
 
 ## Project layout
 

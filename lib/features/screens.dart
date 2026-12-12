@@ -6,7 +6,7 @@ import '../core/database.dart';
 import '../core/download.dart';
 import '../core/import_data.dart';
 import '../core/providers.dart';
-import '../core/catalog.dart';
+import 'catalog_picker.dart';
 import '../core/platform.dart';
 import '../core/repository.dart';
 import '../core/tabular_import.dart';
@@ -1579,118 +1579,12 @@ class SetupScreen extends ConsumerWidget {
     }
   }
 
-  Future<String?> _download(BuildContext context, String url) async {
-    final navigator = Navigator.of(context, rootNavigator: true);
-    final route = DialogRoute<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const PopScope(
-        canPop: false,
-        child: Center(child: CircularProgressIndicator()),
-      ),
-    );
-    navigator.push(route);
-    try {
-      return await downloadTimetable(url);
-    } finally {
-      if (navigator.mounted && route.isActive) {
-        navigator.removeRoute(route);
-      }
-    }
-  }
-
   Future<void> _catalog(BuildContext context, WidgetRef ref) async {
-    const configured = String.fromEnvironment('ATTENDX_CATALOG_URL');
-    var url = configured;
-    if (url.isEmpty) {
-      final values = await askFields(
-        context,
-        'Campus timetable catalog',
-        [const FieldSpec('url', 'Verified catalog HTTPS URL')],
-        note:
-            'No live IIT (BHU) timetable catalog has been configured in this build. Use a verified URL or manual setup.',
-        button: 'Load',
-      );
-      if (values == null || !context.mounted) {
-        return;
-      }
-      url = values['url']!;
-    }
-    try {
-      final raw = await _download(context, url);
-      if (raw == null || !context.mounted) {
-        return;
-      }
-      final entries = parseCatalog(raw);
-      final departments = entries.map((e) => e.branch).toSet().toList()..sort();
-      final department = await showDialog<String>(
-        context: context,
-        builder: (dialog) => SimpleDialog(
-          title: const Text('Select department'),
-          children: [
-            for (final name in departments)
-              SimpleDialogOption(
-                onPressed: () => Navigator.pop(dialog, name),
-                child: Text(name),
-              ),
-          ],
-        ),
-      );
-      if (department == null || !context.mounted) {
-        return;
-      }
-      final matching = entries.where((e) => e.branch == department).toList();
-      final years =
-          matching.map((e) => (int.parse(e.semester) + 1) ~/ 2).toSet().toList()
-            ..sort();
-      final year = await showDialog<int>(
-        context: context,
-        builder: (dialog) => SimpleDialog(
-          title: const Text('Select academic year'),
-          children: [
-            for (final value in years)
-              SimpleDialogOption(
-                onPressed: () => Navigator.pop(dialog, value),
-                child: Text('Year $value'),
-              ),
-          ],
-        ),
-      );
-      if (year == null || !context.mounted) {
-        return;
-      }
-      final choices = matching
-          .where((e) => (int.parse(e.semester) + 1) ~/ 2 == year)
-          .toList();
-      final selected = choices.length == 1
-          ? choices.single
-          : await showDialog<CatalogEntry>(
-              context: context,
-              builder: (dialog) => SimpleDialog(
-                title: const Text('Choose semester / section'),
-                children: [
-                  for (final entry in choices)
-                    SimpleDialogOption(
-                      onPressed: () => Navigator.pop(dialog, entry),
-                      child: Text(entry.label),
-                    ),
-                ],
-              ),
-            );
-      if (selected == null || !context.mounted) {
-        return;
-      }
-      final timetable = await _download(context, selected.url);
-      if (timetable != null && context.mounted) {
-        await _previewAndSave(context, ref, TimetableImport.parse(timetable));
-      }
-    } catch (error) {
-      if (context.mounted) {
-        showAttendanceFeedback(
-          ScaffoldMessenger.of(context),
-          'Catalog import failed: $error',
-        );
-      }
+    final input = await Navigator.of(context).push<TimetableImport>(
+      MaterialPageRoute(builder: (_) => const CampusCatalogScreen()),
+    );
+    if (input != null && context.mounted) {
+      await _previewAndSave(context, ref, input);
     }
   }
 
