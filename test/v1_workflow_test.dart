@@ -25,7 +25,7 @@ void main() {
   }
 
   test(
-    'early bulk present counts only when each class begins, undo respects corrections',
+    'bulk present never records upcoming classes; undo respects corrections',
     () async {
       final d = await setup();
       final s = d.subjects.single;
@@ -34,21 +34,16 @@ void main() {
         repo.markLecture(ids.first, 'present', now),
         throwsFormatException,
       );
-      await expectLater(
-        repo.markRemainingPresent(ids, now),
-        throwsFormatException,
+      expect(
+        await repo.markRemainingPresent(ids, now, allowAdvance: true),
+        isEmpty,
       );
-      final changed = await repo.markRemainingPresent(
-        ids,
-        now,
-        allowAdvance: true,
-      );
-      expect(changed, ids);
-      var loaded = await repo.load(now);
-      expect(loaded.stats(s).total, 0);
-      expect(loaded.budget(s, now).future, 8);
       final atStart = DateTime(2027, 1, 5, 9);
-      expect(loaded.stats(s, atStart).present, 1);
+      var loaded = await repo.load(atStart);
+      expect(loaded.stats(s).present, 0);
+      expect(loaded.budget(s, atStart).pending, 1);
+      final changed = await repo.markRemainingPresent(ids, atStart);
+      expect(changed, [ids.first]);
       await repo.markLecture(ids.first, 'absent', atStart);
       await repo.markLecture(ids.first, 'present', atStart);
       await repo.undoBulk(changed);
@@ -101,7 +96,7 @@ void main() {
     },
   );
   test(
-    'notification plan suppresses cancelled class and all-marked daily reminder',
+    'notification plan suppresses cancelled class but retains unmarked daily reminder',
     () async {
       final d = await setup();
       await repo.markLecture(d.lectures.first.id, 'cancelled', now);
@@ -114,7 +109,7 @@ void main() {
       final events = jsonDecode(reminderPlan(snapshot, now)) as List;
       expect(
         events.where((e) => (e['id'] as String).contains('/daily/2027-01-05')),
-        isEmpty,
+        hasLength(1),
       );
       expect(
         events.where(

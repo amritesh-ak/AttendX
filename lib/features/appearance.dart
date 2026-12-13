@@ -4,7 +4,9 @@ import '../core/platform.dart';
 final appThemeMode = ValueNotifier<ThemeMode>(ThemeMode.system);
 Future<void> loadAppearance() async {
   try {
-    final saved = await AttendXPlatform.readSetting('theme');
+    final saved = await AttendXPlatform.readSetting(
+      'theme',
+    ).timeout(const Duration(seconds: 1));
     if (saved != null) {
       appThemeMode.value = ThemeMode.values.byName(saved);
     }

@@ -13,7 +13,9 @@ DateTime addDay(DateTime d) => DateTime(d.year, d.month, d.day + 1);
 
 int parseTime(String value) {
   final parts = value.split(':');
-  if (parts.length != 2 || parts[0].length != 2 || parts[1].length != 2) {
+  if (parts.length != 2 ||
+      !RegExp(r'^\d{1,2}$').hasMatch(parts[0]) ||
+      parts[1].length != 2) {
     throw const FormatException('Use HH:mm (24-hour time).');
   }
   final h = int.tryParse(parts[0]);

@@ -117,12 +117,12 @@ void main() {
       now,
       allowAdvance: true,
     );
-    expect(changed, [rows[2].id, rows[3].id]);
+    expect(changed, [rows[2].id]);
     expect((await repo.load(now)).lectures.map((l) => l.status), [
       'absent',
       'cancelled',
       'present',
-      'present',
+      'pending',
     ]);
     await repo.undoBulk(changed);
     expect((await repo.load(now)).lectures.map((l) => l.status), [
@@ -318,6 +318,15 @@ void main() {
       );
       // V1 is identical except for the new preference table and schema version.
       await previous.customStatement('DROP TABLE subject_preferences');
+      await previous.customStatement(
+        'ALTER TABLE timetable_slots DROP COLUMN until_day',
+      );
+      await previous.customStatement(
+        'ALTER TABLE subjects DROP COLUMN teaching_start',
+      );
+      await previous.customStatement(
+        'ALTER TABLE subjects DROP COLUMN teaching_end',
+      );
       await previous.customStatement('PRAGMA user_version = 1');
     } finally {
       await previous.close();

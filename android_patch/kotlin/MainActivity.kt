@@ -36,6 +36,26 @@ class MainActivity : FlutterActivity() {
                             try { startActivityForResult(picker, if (saving) 8101 else 8102) }
                             catch (e: Exception) { pendingFile = null; payload = null; throw e }
                         }
+                        "appInfo" -> {
+                            @Suppress("DEPRECATION")
+                            val info = packageManager.getPackageInfo(packageName, 0)
+                            @Suppress("DEPRECATION")
+                            val build = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+                            result.success(mapOf("version" to (info.versionName ?: "unknown"), "build" to build, "debug" to ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0)))
+                        }
+                        "claimDailyUpdateCheck" -> {
+                            val prefs = getSharedPreferences("attendx_ui", MODE_PRIVATE)
+                            val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+                            val allowed = prefs.getString("update_check_day", "") != today
+                            if (allowed) prefs.edit().putString("update_check_day", today).apply()
+                            result.success(allowed)
+                        }
+                        "openPublicLink" -> {
+                            val url = android.net.Uri.parse(call.arguments as String)
+                            require(url.scheme == "https" && url.host == "github.com" && url.userInfo == null && url.port == -1 &&
+                                (url.path == "/amritesh-ak/AttendX/issues" || (url.path?.startsWith("/amritesh-ak/AttendX/releases/download/") == true && url.path?.endsWith(".apk") == true)))
+                            startActivity(Intent(Intent.ACTION_VIEW, url)); result.success(null)
+                        }
                         "reminderOptions" -> result.success(mapOf("mask" to AttendXReminder.mask(this), "lead" to AttendXReminder.lead(this)))
                         "setReminderOptions" -> {
                             val mask = call.argument<Int>("mask") ?: -1

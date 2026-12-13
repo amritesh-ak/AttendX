@@ -89,6 +89,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Semester & subjects'), findsOneWidget);
     expect(find.text('Create semester manually'), findsOneWidget);
+    expect(find.text('Choose from campus catalog'), findsOneWidget);
+    expect(find.text('Import JSON file'), findsOneWidget);
+    expect(find.text('More import options'), findsNothing);
     await unmount(tester);
   });
   testWidgets(

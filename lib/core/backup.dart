@@ -9,19 +9,21 @@ class BackupData {
     this.slots,
     this.lectures,
     this.holidays,
-    this.preferences,
-  );
+    this.preferences, {
+    this.legacy = false,
+  });
   final List<TermRow> terms;
   final List<SubjectRow> subjects;
   final List<SlotRow> slots;
   final List<LectureRow> lectures;
   final List<HolidayRow> holidays;
   final List<PreferenceRow> preferences;
+  final bool legacy;
 
   static Future<String> export(AppDatabase db) => db.transaction(
     () async => jsonEncode({
       'format': 'attendx-backup',
-      'version': 2,
+      'version': 3,
       'semesters': (await db.select(db.semesters).get())
           .map((r) => r.toJson())
           .toList(),
@@ -48,10 +50,12 @@ class BackupData {
       throw const FormatException('Backup is too large.');
     }
     try {
-      final decoded = jsonDecode(input);
+      final decoded = jsonDecode(
+        input.startsWith('\uFEFF') ? input.substring(1) : input,
+      );
       if (decoded is! Map<String, dynamic> ||
           decoded['format'] != 'attendx-backup' ||
-          decoded['version'] != 2) {
+          ![2, 3].contains(decoded['version'])) {
         throw const FormatException('Not a supported AttendX backup.');
       }
       List<T> rows<T>(String key, T Function(Map<String, dynamic>) decode) {
@@ -69,6 +73,7 @@ class BackupData {
         rows('lectures', LectureRow.fromJson),
         rows('holidays', HolidayRow.fromJson),
         rows('preferences', PreferenceRow.fromJson),
+        legacy: decoded['version'] == 2,
       );
       backup.validate();
       return backup;
@@ -140,6 +145,17 @@ class BackupData {
       require(t.id > 0 && t.title.trim().isNotEmpty);
     }
     for (final s in subjects) {
+      if (s.teachingStart != null) {
+        require(within(termMap[s.semesterId], s.teachingStart!));
+      }
+      if (s.teachingEnd != null) {
+        require(within(termMap[s.semesterId], s.teachingEnd!));
+      }
+      require(
+        s.teachingStart == null ||
+            s.teachingEnd == null ||
+            s.teachingStart!.compareTo(s.teachingEnd!) <= 0,
+      );
       require(
         s.id > 0 &&
             termMap.containsKey(s.semesterId) &&
@@ -158,6 +174,10 @@ class BackupData {
               s.effectiveDay,
             ),
       );
+      if (s.untilDay != null) {
+        parseDay(s.untilDay!);
+        require(!s.active && s.untilDay!.compareTo(s.effectiveDay) >= 0);
+      }
     }
     for (final l in lectures) {
       validateSlot(1, l.startMinute, l.endMinute);
@@ -216,6 +236,14 @@ class BackupData {
       b.insertAll(db.holidays, holidays);
       b.insertAll(db.subjectPreferences, preferences);
     });
+    if (legacy) {
+      final now = DateTime.now();
+      final today = dayKey(now);
+      await db.customStatement(
+        "UPDATE lecture_instances SET status = 'pending' WHERE status = 'present' AND (day > ? OR (day = ? AND start_minute > ?))",
+        [today, today, now.hour * 60 + now.minute],
+      );
+    }
     final errors = await db.customSelect('PRAGMA foreign_key_check').get();
     if (errors.isNotEmpty) {
       throw const FormatException('Backup failed database integrity checks.');

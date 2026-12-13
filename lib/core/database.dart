@@ -19,6 +19,8 @@ class Subjects extends Table {
       integer().references(Semesters, #id, onDelete: KeyAction.cascade)();
   TextColumn get code => text()();
   TextColumn get name => text()();
+  TextColumn get teachingStart => text().nullable()();
+  TextColumn get teachingEnd => text().nullable()();
   IntColumn get threshold => integer().withDefault(const Constant(75))();
   @override
   List<Set<Column>> get uniqueKeys => [
@@ -36,6 +38,7 @@ class TimetableSlots extends Table {
   IntColumn get endMinute => integer()();
   TextColumn get room => text().withDefault(const Constant(''))();
   TextColumn get effectiveDay => text()();
+  TextColumn get untilDay => text().nullable()(); // exclusive retirement date
   BoolColumn get active => boolean().withDefault(const Constant(true))();
 }
 
@@ -102,15 +105,27 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-    onUpgrade: (m, from, to) async {
+    onUpgrade: (m, from, to) => transaction(() async {
       if (from < 2) {
         await m.createTable(subjectPreferences);
       }
-    },
+      if (from < 3) {
+        await m.addColumn(timetableSlots, timetableSlots.untilDay);
+        await m.addColumn(subjects, subjects.teachingStart);
+        await m.addColumn(subjects, subjects.teachingEnd);
+        final now = DateTime.now();
+        final today =
+            '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+        await customStatement(
+          "UPDATE lecture_instances SET status = 'pending' WHERE status = 'present' AND (day > ? OR (day = ? AND start_minute > ?))",
+          [today, today, now.hour * 60 + now.minute],
+        );
+      }
+    }),
     beforeOpen: (_) async => customStatement('PRAGMA foreign_keys = ON'),
   );
 }

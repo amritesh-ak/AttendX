@@ -28,10 +28,17 @@ Future<Map<String, String>?> askFields(
   List<FieldSpec> fields, {
   String? note,
   String button = 'Save',
+  Future<void> Function(Map<String, String>)? submit,
 }) => showDialog<Map<String, String>>(
   context: context,
-  builder: (_) =>
-      _FieldsDialog(title: title, fields: fields, note: note, button: button),
+  barrierDismissible: false,
+  builder: (_) => _FieldsDialog(
+    title: title,
+    fields: fields,
+    note: note,
+    button: button,
+    submit: submit,
+  ),
 );
 
 class _FieldsDialog extends StatefulWidget {
@@ -40,16 +47,52 @@ class _FieldsDialog extends StatefulWidget {
     required this.fields,
     required this.button,
     this.note,
+    this.submit,
   });
   final String title, button;
   final String? note;
   final List<FieldSpec> fields;
+  final Future<void> Function(Map<String, String>)? submit;
   @override
   State<_FieldsDialog> createState() => _FieldsDialogState();
 }
 
 class _FieldsDialogState extends State<_FieldsDialog> {
   final _key = GlobalKey<FormState>();
+  bool _saving = false;
+  String? _error;
+  Future<void> _submit() async {
+    if (_saving || !_key.currentState!.validate()) {
+      return;
+    }
+    final values = {
+      for (final e in _controllers.entries) e.key: e.value.text.trim(),
+    };
+    if (widget.submit == null) {
+      Navigator.pop(context, values);
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.submit!(values);
+      if (mounted) {
+        Navigator.pop(context, values);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = e is FormatException
+              ? e.message
+              : 'Could not save. Review the input and try again.';
+        });
+      }
+    }
+  }
+
   late final _controllers = {
     for (final f in widget.fields)
       f.key: TextEditingController(text: f.initial),
@@ -145,109 +188,122 @@ class _FieldsDialogState extends State<_FieldsDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.title),
-    content: SizedBox(
-      width: 420,
-      child: SingleChildScrollView(
-        child: Form(
-          key: _key,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (widget.note != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: Text(widget.note!),
-                ),
-              for (final f in widget.fields)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: f.kind == 'weekday' || f.kind == 'status'
-                      ? DropdownButtonFormField<String>(
-                          initialValue: _controllers[f.key]!.text,
-                          isExpanded: true,
-                          decoration: InputDecoration(labelText: f.label),
-                          items: [
-                            if (f.kind == 'weekday')
-                              for (var i = 0; i < weekdays.length; i++)
-                                DropdownMenuItem(
-                                  value: '${i + 1}',
-                                  child: Text(weekdays[i]),
-                                )
-                            else ...const [
-                              DropdownMenuItem(
-                                value: 'pending',
-                                child: Text('Unmarked'),
-                              ),
-                              DropdownMenuItem(
-                                value: 'present',
-                                child: Text('Present'),
-                              ),
-                              DropdownMenuItem(
-                                value: 'absent',
-                                child: Text('Absent'),
-                              ),
-                            ],
-                          ],
-                          onChanged: (value) {
-                            if (value != null) {
-                              _controllers[f.key]!.text = value;
-                            }
-                          },
-                          validator: (value) => _validate(f, value),
-                        )
-                      : TextFormField(
-                          controller: _controllers[f.key],
-                          maxLines: f.lines,
-                          keyboardType:
-                              f.kind == 'threshold' ||
-                                  f.kind == 'weekday' ||
-                                  f.kind == 'count'
-                              ? TextInputType.number
-                              : f.lines > 1
-                              ? TextInputType.multiline
-                              : TextInputType.text,
-                          decoration: InputDecoration(
-                            border: const OutlineInputBorder(),
-                            labelText: f.label,
-                            hintText: f.hint,
-                            suffixIcon: f.kind == 'date' || f.kind == 'time'
-                                ? IconButton(
-                                    onPressed: () => _pick(f),
-                                    icon: Icon(
-                                      f.kind == 'date'
-                                          ? Icons.calendar_today
-                                          : Icons.schedule,
-                                    ),
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_saving,
+    child: AlertDialog(
+      title: Text(widget.title),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Form(
+            key: _key,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      _error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+                if (_saving) const LinearProgressIndicator(),
+                if (widget.note != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: Text(widget.note!),
+                  ),
+                for (final f in widget.fields)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: f.kind == 'weekday' || f.kind == 'status'
+                        ? DropdownButtonFormField<String>(
+                            initialValue: _controllers[f.key]!.text,
+                            isExpanded: true,
+                            decoration: InputDecoration(labelText: f.label),
+                            items: [
+                              if (f.kind == 'weekday')
+                                for (var i = 0; i < weekdays.length; i++)
+                                  DropdownMenuItem(
+                                    value: '${i + 1}',
+                                    child: Text(weekdays[i]),
                                   )
-                                : null,
+                              else ...const [
+                                DropdownMenuItem(
+                                  value: 'pending',
+                                  child: Text('Unmarked'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'present',
+                                  child: Text('Present'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'absent',
+                                  child: Text('Absent'),
+                                ),
+                              ],
+                            ],
+                            onChanged: _saving
+                                ? null
+                                : (value) {
+                                    if (value != null) {
+                                      _controllers[f.key]!.text = value;
+                                    }
+                                  },
+                            validator: (value) => _validate(f, value),
+                          )
+                        : TextFormField(
+                            enabled: !_saving,
+                            controller: _controllers[f.key],
+                            maxLines: f.lines,
+                            keyboardType:
+                                f.kind == 'threshold' ||
+                                    f.kind == 'weekday' ||
+                                    f.kind == 'count'
+                                ? TextInputType.number
+                                : f.lines > 1
+                                ? TextInputType.multiline
+                                : TextInputType.text,
+                            decoration: InputDecoration(
+                              border: const OutlineInputBorder(),
+                              labelText: f.label,
+                              hintText: f.hint,
+                              suffixIcon: f.kind == 'date' || f.kind == 'time'
+                                  ? IconButton(
+                                      onPressed: _saving
+                                          ? null
+                                          : () => _pick(f),
+                                      icon: Icon(
+                                        f.kind == 'date'
+                                            ? Icons.calendar_today
+                                            : Icons.schedule,
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                            validator: (value) => _validate(f, value),
                           ),
-                          validator: (value) => _validate(f, value),
-                        ),
-                ),
-            ],
+                  ),
+              ],
+            ),
           ),
         ),
       ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _submit,
+          child: Text(widget.button),
+        ),
+      ],
     ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(
-        onPressed: () {
-          if (_key.currentState!.validate()) {
-            Navigator.pop(context, {
-              for (final e in _controllers.entries) e.key: e.value.text.trim(),
-            });
-          }
-        },
-        child: Text(widget.button),
-      ),
-    ],
   );
 }
 
@@ -333,13 +389,24 @@ Future<bool> mutate(
   return error == null;
 }
 
+Future<void> Function(Map<String, String>) saveFields(
+  BuildContext context,
+  Future<void> Function(AttendanceRepository, Map<String, String>) work,
+) {
+  final container = ProviderScope.containerOf(context, listen: false);
+  return (values) async {
+    await work(container.read(repositoryProvider), values);
+    container.invalidate(snapshotProvider);
+  };
+}
+
 Future<void> subjectForm(
   BuildContext context,
   WidgetRef ref,
   TermRow term, {
   SubjectRow? subject,
 }) async {
-  final data = await askFields(
+  await askFields(
     context,
     subject == null ? 'Add subject' : 'Edit subject',
     [
@@ -356,22 +423,36 @@ Future<void> subjectForm(
         initial: '${subject?.threshold ?? 75}',
         kind: 'threshold',
       ),
+      FieldSpec(
+        'teachingStart',
+        'Teaching starts (optional)',
+        initial: subject?.teachingStart ?? '',
+        optional: true,
+        kind: 'date',
+      ),
+      FieldSpec(
+        'teachingEnd',
+        'Teaching ends (optional)',
+        initial: subject?.teachingEnd ?? '',
+        optional: true,
+        kind: 'date',
+      ),
     ],
     note:
-        'For a separate tutorial or practical, use a unique code such as MN321-T.',
-  );
-  if (data == null || !context.mounted) {
-    return;
-  }
-  await mutate(
-    context,
-    ref,
-    (repo) => repo.saveSubject(
-      term.id,
-      data['code']!,
-      data['name']!,
-      int.parse(data['threshold']!),
-      id: subject?.id,
+        'Leave teaching dates blank to use semester dates. For tutorials or practicals, use a unique code.',
+    submit: saveFields(
+      context,
+      (repo, data) => repo.saveSubject(
+        term.id,
+        data['code']!,
+        data['name']!,
+        int.parse(data['threshold']!),
+        id: subject?.id,
+        teachingStart: data['teachingStart']!.isEmpty
+            ? null
+            : data['teachingStart'],
+        teachingEnd: data['teachingEnd']!.isEmpty ? null : data['teachingEnd'],
+      ),
     ),
   );
 }
@@ -411,7 +492,7 @@ Future<void> extraForm(
   final clock = DateTime.now();
   final minute = clock.hour * 60 + clock.minute;
   final end = minute < 60 ? 60 : minute;
-  final data = await askFields(
+  await askFields(
     context,
     'Add lecture · ${subject.code}',
     [
@@ -433,22 +514,18 @@ Future<void> extraForm(
     ],
     note:
         'Use for extra classes or a lecture not covered by the weekly timetable.',
-  );
-  if (data == null || !context.mounted) {
-    return;
-  }
-  await mutate(
-    context,
-    ref,
-    (repo) => repo.addExtra(
-      term,
-      subject.id,
-      data['day']!,
-      parseTime(data['start']!),
-      parseTime(data['end']!),
-      data['room']!,
-      status: data['status']!.toLowerCase(),
-      now: DateTime.now(),
+    submit: saveFields(
+      context,
+      (repo, data) => repo.addExtra(
+        term,
+        subject.id,
+        data['day']!,
+        parseTime(data['start']!),
+        parseTime(data['end']!),
+        data['room']!,
+        status: data['status']!.toLowerCase(),
+        now: DateTime.now(),
+      ),
     ),
   );
 }

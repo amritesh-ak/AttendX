@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'appearance.dart';
+import 'update_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../core/backup.dart';
@@ -156,33 +157,27 @@ Future<void> _bulkFeedback(
 Future<void> markRemaining(
   BuildContext context,
   WidgetRef ref,
-  List<LectureRow> rows, {
-  required List<LectureRow> allToday,
-}) async {
+  List<LectureRow> rows,
+) async {
   final now = DateTime.now();
-  final needsConfirmation = allToday.any(
-    (r) => r.status != 'cancelled' && !hasEnded(r.day, r.endMinute, now),
-  );
-  if (needsConfirmation) {
-    if (!await confirm(
-          context,
-          'Full attendance today? 👀',
-          'Pakka saari remaining classes jaoge? No surprise bunks? 😂',
-          action: 'Pakka! 😎',
-        ) ||
-        !context.mounted) {
-      return;
-    }
+  final ids = rows
+      .where((r) => hasStarted(r.day, r.startMinute, now))
+      .map((r) => r.id)
+      .toList();
+  if (ids.isEmpty ||
+      !await confirm(
+        context,
+        'Mark ${ids.length} started classes present?',
+        'Only classes that have already started are eligible. Upcoming classes stay unmarked.',
+        action: 'Mark present',
+      ) ||
+      !context.mounted) {
+    return;
   }
-  final ids = rows.map((r) => r.id).toList();
   await _bulkFeedback(
     context,
     ref,
-    (repo) => repo.markRemainingPresent(
-      ids,
-      DateTime.now(),
-      allowAdvance: needsConfirmation,
-    ),
+    (repo) => repo.markRemainingPresent(ids, DateTime.now()),
   );
 }
 
@@ -225,7 +220,7 @@ Future<void> baselineForm(
       : today.compareTo(term.startDay) < 0
       ? term.startDay
       : today;
-  final values = await askFields(
+  await askFields(
     context,
     'Earlier attendance · ${subject.code}',
     [
@@ -238,45 +233,38 @@ Future<void> baselineForm(
       FieldSpec(
         'present',
         'Earlier classes attended',
-        initial: pref?.historyKnown == false
+        initial: pref == null || !pref.historyKnown
             ? ''
-            : '${pref?.priorPresent ?? 0}',
+            : '${pref.priorPresent}',
         optional: true,
         kind: 'count',
       ),
       FieldSpec(
         'absent',
         'Earlier classes missed',
-        initial: pref?.historyKnown == false ? '' : '${pref?.priorAbsent ?? 0}',
+        initial: pref == null || !pref.historyKnown
+            ? ''
+            : '${pref.priorAbsent}',
         optional: true,
         kind: 'count',
       ),
     ],
     note:
         'Enter totals strictly BEFORE the tracking date. Leave both counts blank if unknown; advice will remain unavailable until corrected. Earlier unmarked recurring classes are replaced by these totals. Existing marked or extra classes are never removed by this operation. The tracking date is then locked.',
-  );
-  if (values == null || !context.mounted) {
-    return;
-  }
-  final present = values['present']!, absent = values['absent']!;
-  if (present.isEmpty != absent.isEmpty) {
-    showAttendanceFeedback(
-      ScaffoldMessenger.of(context),
-      'Enter both counts or leave both blank.',
-    );
-    return;
-  }
-  await mutate(
-    context,
-    ref,
-    (repo) => repo.setBaseline(
-      subject.id,
-      values['cutoff']!,
-      int.tryParse(present) ?? 0,
-      int.tryParse(absent) ?? 0,
-      present.isNotEmpty,
-      DateTime.now(),
-    ),
+    submit: saveFields(context, (repo, values) async {
+      final present = values['present']!, absent = values['absent']!;
+      if (present.isEmpty != absent.isEmpty) {
+        throw const FormatException('Enter both counts or leave both blank.');
+      }
+      await repo.setBaseline(
+        subject.id,
+        values['cutoff']!,
+        int.tryParse(present) ?? 0,
+        int.tryParse(absent) ?? 0,
+        present.isNotEmpty,
+        DateTime.now(),
+      );
+    }),
   );
 }
 
@@ -564,10 +552,11 @@ class _DataSettingsState extends ConsumerState<DataSettingsScreen> {
                 ),
               ),
               _heading('About'),
+              const AppUpdateTile(),
               const Card(
                 child: ListTile(
                   leading: Icon(Icons.privacy_tip_outlined),
-                  title: Text('AttendX · 1.5'),
+                  title: Text('Privacy'),
                   subtitle: Text(
                     'Offline-first. No account or cloud attendance storage. Keep a backup before uninstalling.',
                   ),

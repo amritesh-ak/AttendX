@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import '../core/catalog.dart';
 import '../core/download.dart';
 import '../core/import_data.dart';
@@ -29,10 +30,23 @@ class _CampusCatalogScreenState extends State<CampusCatalogScreen> {
   bool _busy = true;
   String? _error;
   bool _cached = false;
+  DownloadCancellation? _request;
+  DateTime? _lastOnline;
+
+  @override
+  void dispose() {
+    _request?.cancel();
+    super.dispose();
+  }
 
   Future<T> _readValidated<T>(String url, T Function(String) parse) async {
+    final request = DownloadCancellation();
+    _request = request;
     try {
-      final raw = await widget.download(url);
+      final raw = identical(widget.download, downloadTimetable)
+          ? await downloadJson(url, cancellation: request)
+          : await widget.download(url);
+      request.check();
       final value = parse(raw);
       // A slow or unavailable cache must not block a successful online load.
       try {
@@ -40,14 +54,20 @@ class _CampusCatalogScreenState extends State<CampusCatalogScreen> {
       } catch (_) {
         /* Cache is best-effort. */
       }
+      request.check();
+      if (mounted) {
+        setState(() => _lastOnline = DateTime.now());
+      }
       return value;
     } catch (_) {
+      request.check();
       String? saved;
       try {
         saved = await widget.readCache(url).timeout(const Duration(seconds: 2));
       } catch (_) {
         /* No usable cache. */
       }
+      request.check();
       if (saved == null) {
         rethrow;
       }
@@ -56,6 +76,10 @@ class _CampusCatalogScreenState extends State<CampusCatalogScreen> {
         setState(() => _cached = true);
       }
       return value;
+    } finally {
+      if (identical(_request, request)) {
+        _request = null;
+      }
     }
   }
 
@@ -76,7 +100,15 @@ class _CampusCatalogScreenState extends State<CampusCatalogScreen> {
       _selected = null;
     });
     try {
-      final entries = await _readValidated(campusCatalogUrl, parseCatalog);
+      final entries = await _readValidated(
+        campusCatalogUrl,
+        (raw) => parseCatalog(raw)
+            .where(
+              (e) =>
+                  !kReleaseMode || !e.label.toUpperCase().contains('TEST ONLY'),
+            )
+            .toList(),
+      );
       if (!mounted) {
         return;
       }
@@ -238,9 +270,20 @@ class _CampusCatalogScreenState extends State<CampusCatalogScreen> {
               Text(
                 entries == null ? 'Loading catalog…' : 'Downloading timetable…',
               ),
+              TextButton(
+                onPressed: () {
+                  _request?.cancel();
+                  Navigator.of(context).pop();
+                },
+                child: const Text('Cancel download'),
+              ),
               const SizedBox(height: 16),
             ],
             if (_cached) const Text('Offline copy · may be outdated'),
+            if (!_cached && _lastOnline != null)
+              Text(
+                'Last online fetch: ${_lastOnline!.toLocal().toString().substring(0, 16)}',
+              ),
             if (_error != null) ...[
               Text(
                 _error!,

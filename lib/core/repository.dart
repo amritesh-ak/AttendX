@@ -5,11 +5,20 @@ import 'bunk_budget.dart';
 import 'database.dart';
 import 'import_data.dart';
 
+bool slotApplies(SlotRow s, String day) =>
+    day.compareTo(s.effectiveDay) >= 0 &&
+    (s.untilDay != null ? day.compareTo(s.untilDay!) < 0 : s.active);
+
+bool subjectApplies(SubjectRow s, String day) =>
+    day.compareTo(s.teachingStart ?? '') >= 0 &&
+    (s.teachingEnd == null || day.compareTo(s.teachingEnd!) <= 0);
+
 enum BunkAdvice { unresolved, noClass, noUpcoming, noRecords, safe, attend }
 
 final _subjectRows = Expando<Map<int, List<LectureRow>>>();
 final _snapshotBudgets = Expando<Map<int, BunkBudget>>();
 final _snapshotBudgetMinutes = Expando<int>();
+final _snapshotOverlaps = Expando<Map<int, bool>>();
 
 class SemesterSnapshot {
   const SemesterSnapshot(
@@ -21,6 +30,7 @@ class SemesterSnapshot {
     this.holidays, [
     this.preferences = const {},
     this.asOf,
+    this.scheduleHistory,
   ]);
   final List<TermRow> terms;
   final TermRow? term;
@@ -30,7 +40,37 @@ class SemesterSnapshot {
   final List<HolidayRow> holidays;
   final Map<int, PreferenceRow> preferences;
   final DateTime? asOf;
-  bool historyKnown(int id) => preferences[id]?.historyKnown ?? true;
+  final List<SlotRow>? scheduleHistory;
+  List<SlotRow> get patterns => scheduleHistory ?? slots;
+  bool hasConflictingRecords(int id) {
+    final cache = _snapshotOverlaps[this] ?? <int, bool>{};
+    _snapshotOverlaps[this] = cache;
+    return cache.putIfAbsent(id, () {
+      final rows = forSubject(id).where((r) => r.status != 'cancelled').toList()
+        ..sort((a, b) {
+          final day = a.day.compareTo(b.day);
+          return day != 0 ? day : a.startMinute.compareTo(b.startMinute);
+        });
+      String? day;
+      var end = 0;
+      for (final row in rows) {
+        if (row.day != day) {
+          day = row.day;
+          end = 0;
+        }
+        if (row.startMinute < end) {
+          return true;
+        }
+        if (row.endMinute > end) {
+          end = row.endMinute;
+        }
+      }
+      return false;
+    });
+  }
+
+  bool historyKnown(int id) =>
+      (preferences[id]?.historyKnown ?? true) && !hasConflictingRecords(id);
   int target(SubjectRow subject) {
     final value = preferences[subject.id]?.target ?? 0;
     return value > subject.threshold ? value : subject.threshold;
@@ -103,6 +143,8 @@ class SemesterSnapshot {
         )
         .length;
     final excluded = holidays.map((h) => h.day).toSet();
+    final subject = subjects.firstWhere((s) => s.id == id);
+    final subjectPatterns = patterns.where((s) => s.subjectId == id).toList();
     final today = dayKey(now);
     for (
       var date = parseDay(today.compareTo(t.startDay) < 0 ? t.startDay : today);
@@ -113,12 +155,11 @@ class SemesterSnapshot {
       if (excluded.contains(day)) {
         continue;
       }
-      for (final slot in slots.where(
+      for (final slot in subjectPatterns.where(
         (s) =>
-            s.subjectId == id &&
-            s.active &&
             s.weekday == date.weekday &&
-            day.compareTo(s.effectiveDay) >= 0 &&
+            slotApplies(s, day) &&
+            subjectApplies(subject, day) &&
             day.compareTo(preferences[id]?.cutoff ?? '') >= 0 &&
             !hasStarted(day, s.startMinute, now),
       )) {
@@ -206,8 +247,8 @@ class AttendanceRepository {
   Map<int, (String, String)>? _corrections;
   Object? _correctionToken;
 
-  /// Explicit selection, optimistic concurrency check, atomic writes. No advance
-  /// present/absent via this action; today's dedicated bulk flow is unchanged.
+  /// Explicit selection, optimistic concurrency check, atomic writes.
+  /// Present and absent require a started lecture in all marking flows.
   Future<Object> correctSelected(
     Map<int, String> expected,
     String status,
@@ -253,6 +294,31 @@ class AttendanceRepository {
       await (db.update(db.lectureInstances)..where((l) => l.id.equals(id)))
           .write(LectureInstancesCompanion(status: Value(status)));
     }
+    if (status != 'cancelled') {
+      for (final entry in changes.entries.where(
+        (e) => e.value.$1 == 'cancelled',
+      )) {
+        final row = await (db.select(
+          db.lectureInstances,
+        )..where((l) => l.id.equals(entry.key))).getSingle();
+        final clashes =
+            await (db.select(db.lectureInstances)..where(
+                  (l) =>
+                      l.subjectId.equals(row.subjectId) &
+                      l.day.equals(row.day) &
+                      l.id.equals(row.id).not() &
+                      l.status.equals('cancelled').not() &
+                      l.startMinute.isSmallerThanValue(row.endMinute) &
+                      l.endMinute.isBiggerThanValue(row.startMinute),
+                ))
+                .get();
+        if (clashes.isNotEmpty) {
+          throw const FormatException(
+            'Restoring selected classes would overlap another class.',
+          );
+        }
+      }
+    }
     clearUndo();
     _corrections = changes;
     return _correctionToken = Object();
@@ -294,6 +360,19 @@ class AttendanceRepository {
     });
   }
 
+  Future<void> deleteSemester(int id) => db.transaction(() async {
+    final term = await (db.select(
+      db.semesters,
+    )..where((t) => t.id.equals(id))).getSingle();
+    if (term.active) {
+      throw const FormatException(
+        'Archive or switch the active semester before deleting it.',
+      );
+    }
+    await (db.delete(db.semesters)..where((t) => t.id.equals(id))).go();
+    clearUndo();
+  });
+
   Future<void> archiveSemester(int id) async {
     clearUndo();
     await (db.update(db.semesters)..where((t) => t.id.equals(id))).write(
@@ -320,6 +399,8 @@ class AttendanceRepository {
     String name,
     int threshold, {
     int? id,
+    String? teachingStart,
+    String? teachingEnd,
   }) async {
     code = code.trim().toUpperCase();
     name = name.trim();
@@ -329,6 +410,56 @@ class AttendanceRepository {
       );
     }
     await db.transaction(() async {
+      final term = await (db.select(
+        db.semesters,
+      )..where((t) => t.id.equals(semesterId))).getSingle();
+      if (teachingStart != null) {
+        _within(term, teachingStart);
+      }
+      if (teachingEnd != null) {
+        _within(term, teachingEnd);
+      }
+      if ((teachingStart ?? term.startDay).compareTo(
+            teachingEnd ?? term.endDay,
+          ) >
+          0) {
+        throw const FormatException('Teaching start must be before end.');
+      }
+      if (id != null) {
+        final owner =
+            await (db.select(db.subjects)..where(
+                  (s) => s.id.equals(id) & s.semesterId.equals(semesterId),
+                ))
+                .getSingleOrNull();
+        if (owner == null) {
+          throw const FormatException('Subject is not in this semester.');
+        }
+        final records = await (db.select(
+          db.lectureInstances,
+        )..where((l) => l.subjectId.equals(id))).get();
+        final outside = records
+            .where(
+              (l) =>
+                  l.day.compareTo(teachingStart ?? term.startDay) < 0 ||
+                  l.day.compareTo(teachingEnd ?? term.endDay) > 0,
+            )
+            .toList();
+        if (outside.any(
+          (l) =>
+              l.status != 'pending' ||
+              l.slotId == null ||
+              hasStarted(l.day, l.startMinute, DateTime.now()),
+        )) {
+          throw const FormatException(
+            'Teaching dates would remove recorded, extra or started classes.',
+          );
+        }
+        if (outside.isNotEmpty) {
+          await (db.delete(
+            db.lectureInstances,
+          )..where((l) => l.id.isIn(outside.map((l) => l.id)))).go();
+        }
+      }
       final existing =
           await (db.select(db.subjects)..where(
                 (s) => s.semesterId.equals(semesterId) & s.code.equals(code),
@@ -346,6 +477,8 @@ class AttendanceRepository {
                 code: code,
                 name: name,
                 threshold: Value(threshold),
+                teachingStart: Value(teachingStart),
+                teachingEnd: Value(teachingEnd),
               ),
             );
       } else {
@@ -356,6 +489,8 @@ class AttendanceRepository {
                 code: Value(code),
                 name: Value(name),
                 threshold: Value(threshold),
+                teachingStart: Value(teachingStart),
+                teachingEnd: Value(teachingEnd),
               ),
             );
       }
@@ -392,18 +527,48 @@ class AttendanceRepository {
       if (subject.semesterId != term.id) {
         throw const FormatException('Subject is not in this semester.');
       }
-      final existing =
-          await (db.select(db.timetableSlots)..where(
-                (s) => s.subjectId.equals(subjectId) & s.active.equals(true),
-              ))
-              .get();
+      final existing = await (db.select(
+        db.timetableSlots,
+      )..where((s) => s.subjectId.equals(subjectId))).get();
       if (existing.any(
         (s) =>
+            (s.active ||
+                (s.untilDay != null &&
+                    s.untilDay!.compareTo(effectiveDay) > 0 &&
+                    s.untilDay!.compareTo(s.effectiveDay) > 0)) &&
             s.weekday == weekday &&
-            s.startMinute == start &&
-            s.endMinute == end,
+            s.startMinute < end &&
+            start < s.endMinute,
       )) {
         throw const FormatException('This slot already exists.');
+      }
+      final extras =
+          await (db.select(db.lectureInstances)..where(
+                (l) =>
+                    l.subjectId.equals(subjectId) &
+                    l.slotId.isNull() &
+                    l.status.equals('cancelled').not() &
+                    l.day.isBiggerOrEqualValue(effectiveDay) &
+                    l.startMinute.isSmallerThanValue(end) &
+                    l.endMinute.isBiggerThanValue(start),
+              ))
+              .get();
+      final holidays =
+          (await (db.select(
+                db.holidays,
+              )..where((h) => h.semesterId.equals(term.id))).get())
+              .map((h) => h.day)
+              .toSet();
+      if (extras.any(
+        (l) =>
+            parseDay(l.day).weekday == weekday &&
+            !holidays.contains(l.day) &&
+            subjectApplies(subject, l.day) &&
+            (l.startMinute != start || l.endMinute != end),
+      )) {
+        throw const FormatException(
+          'Weekly class overlaps an existing extra class. Review the extra first.',
+        );
       }
       await db
           .into(db.timetableSlots)
@@ -423,8 +588,26 @@ class AttendanceRepository {
   Future<void> retireSlot(int id, DateTime now) => db.transaction(() async {
     clearUndo();
     await load(now);
+    final slot = await (db.select(
+      db.timetableSlots,
+    )..where((s) => s.id.equals(id))).getSingle();
+    if (!slot.active) {
+      return;
+    }
+    final cutover = dayKey(now);
+    // Preserve today's started occurrence; end future generation from tomorrow in that case.
+    final until =
+        now.weekday == slot.weekday &&
+            hasStarted(cutover, slot.startMinute, now)
+        ? dayKey(addDay(now))
+        : cutover;
     await (db.update(db.timetableSlots)..where((s) => s.id.equals(id))).write(
-      const TimetableSlotsCompanion(active: Value(false)),
+      TimetableSlotsCompanion(
+        active: const Value(false),
+        untilDay: Value(
+          until.compareTo(slot.effectiveDay) < 0 ? slot.effectiveDay : until,
+        ),
+      ),
     );
     final rows =
         await (db.select(db.lectureInstances)..where(
@@ -492,49 +675,12 @@ class AttendanceRepository {
     }
     if (effective == today &&
         current.weekday == now.weekday &&
-        weekday == now.weekday &&
         hasStarted(today, current.startMinute, now)) {
       throw const FormatException(
         'Today’s original class has started. Apply its weekly change from tomorrow.',
       );
     }
     await load(now);
-    // Retain occurrences up to the cutover, including future dates before it.
-    // Existing started or marked records are never rewritten.
-    final holidays =
-        (await (db.select(
-              db.holidays,
-            )..where((h) => h.semesterId.equals(term.id))).get())
-            .map((h) => h.day)
-            .toSet();
-    final pref = await (db.select(
-      db.subjectPreferences,
-    )..where((p) => p.subjectId.equals(current.subjectId))).getSingleOrNull();
-    for (
-      var date = parseDay(current.effectiveDay);
-      dayKey(date).compareTo(effective) < 0;
-      date = addDay(date)
-    ) {
-      final day = dayKey(date);
-      if (date.weekday != current.weekday ||
-          holidays.contains(day) ||
-          day.compareTo(pref?.cutoff ?? '') < 0) {
-        continue;
-      }
-      await db
-          .into(db.lectureInstances)
-          .insert(
-            LectureInstancesCompanion.insert(
-              subjectId: current.subjectId,
-              slotId: Value(current.id),
-              day: day,
-              startMinute: current.startMinute,
-              endMinute: current.endMinute,
-              room: Value(current.room),
-            ),
-            mode: InsertMode.insertOrIgnore,
-          );
-    }
     final old =
         await (db.select(db.lectureInstances)..where(
               (r) =>
@@ -555,8 +701,14 @@ class AttendanceRepository {
         db.lectureInstances,
       )..where((r) => r.id.equals(row.id))).go();
     }
-    await (db.update(db.timetableSlots)..where((r) => r.id.equals(current.id)))
-        .write(const TimetableSlotsCompanion(active: Value(false)));
+    await (db.update(
+      db.timetableSlots,
+    )..where((r) => r.id.equals(current.id))).write(
+      TimetableSlotsCompanion(
+        active: const Value(false),
+        untilDay: Value(effective),
+      ),
+    );
     await addSlot(
       term,
       current.subjectId,
@@ -605,7 +757,8 @@ class AttendanceRepository {
           await (db.select(db.timetableSlots)..where(
                 (r) =>
                     r.subjectId.isIn(ids) &
-                    r.effectiveDay.isBiggerThanValue(end),
+                    r.effectiveDay.isBiggerThanValue(end) &
+                    r.active.equals(true),
               ))
               .get();
       final prefs =
@@ -622,6 +775,26 @@ class AttendanceRepository {
             db.lectureInstances,
           )..where((r) => r.subjectId.isIn(ids) & r.day.isBiggerThanValue(end)))
           .go();
+      await (db.delete(db.timetableSlots)..where(
+            (r) =>
+                r.subjectId.isIn(ids) &
+                r.effectiveDay.isBiggerThanValue(end) &
+                r.active.equals(false),
+          ))
+          .go();
+      await (db.update(db.subjects)..where(
+            (r) =>
+                r.semesterId.equals(term.id) &
+                r.teachingEnd.isBiggerThanValue(end),
+          ))
+          .write(SubjectsCompanion(teachingEnd: Value(end)));
+      if (subjects.any(
+        (s) => (s.teachingStart ?? term.startDay).compareTo(end) > 0,
+      )) {
+        throw const FormatException(
+          'Adjust subject teaching start dates first.',
+        );
+      }
     }
     if (end.compareTo(dayKey(now)) < 0 && fresh.endDay.compareTo(end) > 0) {
       throw const FormatException(
@@ -659,11 +832,14 @@ class AttendanceRepository {
         'This date already contains records. Review them before using an override.',
       );
     }
-    final slots = data.slots
+    final slots = data.patterns
         .where(
           (r) =>
               r.weekday == weekday &&
-              day.compareTo(r.effectiveDay) >= 0 &&
+              slotApplies(r, day) &&
+              data.subjects.any(
+                (s) => s.id == r.subjectId && subjectApplies(s, day),
+              ) &&
               day.compareTo(data.preferences[r.subjectId]?.cutoff ?? '') >= 0,
         )
         .toList();
@@ -722,6 +898,7 @@ class AttendanceRepository {
         db.subjectPreferences,
       )..where((p) => p.subjectId.equals(subjectId))).getSingleOrNull();
       if (subject.semesterId != term.id ||
+          !subjectApplies(subject, day) ||
           day.compareTo(pref?.cutoff ?? '') < 0) {
         throw const FormatException(
           'Lecture must be in the tracked semester dates.',
@@ -732,21 +909,24 @@ class AttendanceRepository {
                 (l) =>
                     l.subjectId.equals(subjectId) &
                     l.day.equals(day) &
-                    l.startMinute.equals(start) &
-                    l.endMinute.equals(end),
+                    l.startMinute.isSmallerThanValue(end) &
+                    l.endMinute.isBiggerThanValue(start),
               ))
-              .getSingleOrNull();
-      if (existing != null) {
+              .get();
+      if (existing.any(
+        (l) =>
+            l.status != 'cancelled' ||
+            (l.startMinute == start && l.endMinute == end),
+      )) {
         throw const FormatException('A lecture already exists at this time.');
       }
       final weekly =
           await (db.select(db.timetableSlots)..where(
                 (s) =>
                     s.subjectId.equals(subjectId) &
-                    s.active.equals(true) &
                     s.weekday.equals(parseDay(day).weekday) &
-                    s.startMinute.equals(start) &
-                    s.endMinute.equals(end),
+                    s.startMinute.isSmallerThanValue(end) &
+                    s.endMinute.isBiggerThanValue(start),
               ))
               .get();
       final holiday =
@@ -755,7 +935,13 @@ class AttendanceRepository {
               )..where((h) => h.semesterId.equals(term.id) & h.day.equals(day)))
               .getSingleOrNull();
       if (holiday == null &&
-          weekly.any((s) => day.compareTo(s.effectiveDay) >= 0)) {
+          weekly.any(
+            (s) =>
+                slotApplies(s, day) &&
+                !existing.any(
+                  (l) => l.slotId == s.id && l.status == 'cancelled',
+                ),
+          )) {
         throw const FormatException(
           'This class is already in the weekly timetable.',
         );
@@ -794,6 +980,24 @@ class AttendanceRepository {
           throw const FormatException(
             'Cancellation is available on the scheduled day.',
           );
+        }
+        if (lecture.status == 'cancelled' && status != 'cancelled') {
+          final clashes =
+              await (db.select(db.lectureInstances)..where(
+                    (l) =>
+                        l.id.equals(id).not() &
+                        l.subjectId.equals(lecture.subjectId) &
+                        l.day.equals(lecture.day) &
+                        l.status.equals('cancelled').not() &
+                        l.startMinute.isSmallerThanValue(lecture.endMinute) &
+                        l.endMinute.isBiggerThanValue(lecture.startMinute),
+                  ))
+                  .get();
+          if (clashes.isNotEmpty) {
+            throw const FormatException(
+              'Restoring this class would overlap another class.',
+            );
+          }
         }
         _undoable.remove(id);
         _corrections?.remove(id);
@@ -842,14 +1046,22 @@ class AttendanceRepository {
         db.subjects,
       )..where((s) => s.semesterId.equals(term.id))).get();
       if (subjects.isNotEmpty) {
-        await (db.delete(db.lectureInstances)..where(
-              (l) =>
-                  l.subjectId.isIn(subjects.map((s) => s.id)) &
-                  l.day.equals(day) &
-                  l.slotId.isNotNull() &
-                  l.status.equals('pending'),
-            ))
-            .go();
+        final patterns =
+            await (db.select(db.timetableSlots)..where(
+                  (s) =>
+                      s.subjectId.isIn(subjects.map((s) => s.id)) &
+                      (s.active.equals(true) | s.untilDay.isNotNull()),
+                ))
+                .get();
+        if (patterns.isNotEmpty) {
+          await (db.delete(db.lectureInstances)..where(
+                (l) =>
+                    l.slotId.isIn(patterns.map((s) => s.id)) &
+                    l.day.equals(day) &
+                    l.status.equals('pending'),
+              ))
+              .go();
+        }
         final planned =
             await (db.select(db.lectureInstances)..where(
                   (l) =>
@@ -896,69 +1108,130 @@ class AttendanceRepository {
         }
       }
     }
+    final subjects = await (db.select(
+      db.subjects,
+    )..where((s) => s.semesterId.equals(holiday.semesterId))).get();
+    final ids = subjects.map((s) => s.id).toList();
+    if (ids.isNotEmpty) {
+      final patterns =
+          await (db.select(db.timetableSlots)..where(
+                (s) =>
+                    s.subjectId.isIn(ids) &
+                    s.weekday.equals(parseDay(holiday.day).weekday),
+              ))
+              .get();
+      final rows = await (db.select(
+        db.lectureInstances,
+      )..where((l) => l.subjectId.isIn(ids) & l.day.equals(holiday.day))).get();
+      for (final s in patterns.where(
+        (s) => slotApplies(s, holiday.day) || rows.any((l) => l.slotId == s.id),
+      )) {
+        if (rows.any((l) => l.slotId == s.id && l.status == 'cancelled')) {
+          continue;
+        }
+        if (rows.any(
+          (l) =>
+              l.subjectId == s.subjectId &&
+              l.slotId == null &&
+              l.status != 'cancelled' &&
+              l.startMinute < s.endMinute &&
+              s.startMinute < l.endMinute,
+        )) {
+          throw const FormatException(
+            'An extra class overlaps the restored weekly schedule. Review it first.',
+          );
+        }
+      }
+    }
     clearUndo();
     await (db.delete(db.holidays)..where((h) => h.id.equals(id))).go();
   });
 
-  Future<void> importTimetable(TimetableImport input) =>
-      db.transaction(() async {
-        clearUndo();
-        await db
-            .update(db.semesters)
-            .write(const SemestersCompanion(active: Value(false)));
-        final termId = await db
-            .into(db.semesters)
-            .insert(
-              SemestersCompanion.insert(
-                title: input.title,
-                startDay: input.start,
-                endDay: input.end,
-                active: const Value(true),
+  Future<void> importTimetable(
+    TimetableImport input, {
+    String? trackingStart,
+  }) => db.transaction(() async {
+    if (trackingStart != null) {
+      parseDay(trackingStart);
+      if (trackingStart.compareTo(input.start) < 0 ||
+          trackingStart.compareTo(input.end) > 0 ||
+          trackingStart.compareTo(dayKey(DateTime.now())) > 0) {
+        throw const FormatException(
+          'Choose a tracking date inside the semester, no later than today.',
+        );
+      }
+    }
+    clearUndo();
+    await db
+        .update(db.semesters)
+        .write(const SemestersCompanion(active: Value(false)));
+    final termId = await db
+        .into(db.semesters)
+        .insert(
+          SemestersCompanion.insert(
+            title: input.title,
+            startDay: input.start,
+            endDay: input.end,
+            active: const Value(true),
+          ),
+        );
+    final ids = <String, int>{};
+    for (final subject in input.subjects) {
+      ids[subject.code] = await db
+          .into(db.subjects)
+          .insert(
+            SubjectsCompanion.insert(
+              semesterId: termId,
+              code: subject.code,
+              name: subject.name,
+              threshold: Value(subject.threshold),
+            ),
+          );
+    }
+    if (trackingStart != null && trackingStart != input.start) {
+      await db.batch(
+        (b) => b.insertAll(
+          db.subjectPreferences,
+          ids.values.map(
+            (id) => SubjectPreferencesCompanion.insert(
+              subjectId: Value(id),
+              cutoff: Value(trackingStart),
+              historyKnown: const Value(false),
+            ),
+          ),
+        ),
+      );
+    }
+    await db.batch((batch) {
+      batch.insertAll(
+        db.timetableSlots,
+        input.slots
+            .map(
+              (s) => TimetableSlotsCompanion.insert(
+                subjectId: ids[s.code]!,
+                weekday: s.weekday,
+                startMinute: s.start,
+                endMinute: s.end,
+                room: Value(s.room),
+                effectiveDay: input.start,
               ),
-            );
-        final ids = <String, int>{};
-        for (final subject in input.subjects) {
-          ids[subject.code] = await db
-              .into(db.subjects)
-              .insert(
-                SubjectsCompanion.insert(
-                  semesterId: termId,
-                  code: subject.code,
-                  name: subject.name,
-                  threshold: Value(subject.threshold),
-                ),
-              );
-        }
-        await db.batch((batch) {
-          batch.insertAll(
-            db.timetableSlots,
-            input.slots
-                .map(
-                  (s) => TimetableSlotsCompanion.insert(
-                    subjectId: ids[s.code]!,
-                    weekday: s.weekday,
-                    startMinute: s.start,
-                    endMinute: s.end,
-                    room: Value(s.room),
-                    effectiveDay: input.start,
-                  ),
-                )
-                .toList(),
-          );
-          batch.insertAll(
-            db.holidays,
-            input.holidays
-                .map(
-                  (h) => HolidaysCompanion.insert(
-                    semesterId: termId,
-                    day: h.day,
-                    label: h.label,
-                  ),
-                )
-                .toList(),
-          );
-        });
-      });
+            )
+            .toList(),
+      );
+      batch.insertAll(
+        db.holidays,
+        input.holidays
+            .map(
+              (h) => HolidaysCompanion.insert(
+                semesterId: termId,
+                day: h.day,
+                label: h.label,
+              ),
+            )
+            .toList(),
+      );
+    });
+  });
 
   /// Replace the recurring pattern from tomorrow, not the recorded past.
   Future<void> updateTimetable(
@@ -993,18 +1266,39 @@ class AttendanceRepository {
     }
     final allIds = ids.values.toList();
     if (allIds.isNotEmpty) {
-      await (db.update(db.timetableSlots)
-            ..where((s) => s.subjectId.isIn(allIds)))
-          .write(const TimetableSlotsCompanion(active: Value(false)));
+      final patterns = await (db.select(
+        db.timetableSlots,
+      )..where((s) => s.subjectId.isIn(allIds))).get();
+      for (final pattern in patterns.where(
+        (s) =>
+            s.active ||
+            (s.untilDay != null && s.untilDay!.compareTo(tomorrow) > 0),
+      )) {
+        final cutover = tomorrow.compareTo(pattern.effectiveDay) < 0
+            ? pattern.effectiveDay
+            : tomorrow;
+        await (db.update(
+          db.timetableSlots,
+        )..where((s) => s.id.equals(pattern.id))).write(
+          TimetableSlotsCompanion(
+            active: const Value(false),
+            untilDay: Value(cutover),
+          ),
+        );
+      }
       final future =
           await (db.select(db.lectureInstances)..where(
                 (l) =>
                     l.subjectId.isIn(allIds) &
                     l.slotId.isNotNull() &
-                    l.status.equals('pending') &
                     l.day.isBiggerOrEqualValue(tomorrow),
               ))
               .get();
+      if (future.any((l) => l.status != 'pending')) {
+        throw const FormatException(
+          'Review marked future classes before replacing the timetable.',
+        );
+      }
       if (future.isNotEmpty) {
         await (db.delete(
           db.lectureInstances,
@@ -1106,6 +1400,83 @@ class AttendanceRepository {
         );
   });
 
+  /// Allow date-wise tracking for a previously unknown aggregate period.
+  /// Known totals must never be silently discarded or counted twice.
+  Future<void> reopenUnknownHistory(
+    int subjectId,
+    String expectedCutoff,
+    DateTime now,
+  ) => db.transaction(() async {
+    final subject = await (db.select(
+      db.subjects,
+    )..where((s) => s.id.equals(subjectId))).getSingle();
+    final term = await (db.select(
+      db.semesters,
+    )..where((t) => t.id.equals(subject.semesterId))).getSingle();
+    final pref = await (db.select(
+      db.subjectPreferences,
+    )..where((p) => p.subjectId.equals(subjectId))).getSingle();
+    if (!term.active ||
+        pref.cutoff != expectedCutoff ||
+        pref.cutoff.isEmpty ||
+        pref.historyKnown ||
+        pref.priorPresent != 0 ||
+        pref.priorAbsent != 0 ||
+        expectedCutoff.compareTo(dayKey(now)) > 0) {
+      throw const FormatException(
+        'Earlier totals have changed or are already known. Refresh before editing.',
+      );
+    }
+    final patterns = await (db.select(
+      db.timetableSlots,
+    )..where((s) => s.subjectId.equals(subjectId))).get();
+    if (patterns.any(
+      (s) =>
+          !s.active &&
+          s.untilDay == null &&
+          s.effectiveDay.compareTo(expectedCutoff) < 0,
+    )) {
+      throw const FormatException(
+        'An older timetable revision has an unknown end date. Enter exact totals instead.',
+      );
+    }
+    final excluded =
+        (await (db.select(
+              db.holidays,
+            )..where((h) => h.semesterId.equals(term.id))).get())
+            .map((h) => h.day)
+            .toSet();
+    var count = 0;
+    for (
+      var date = parseDay(term.startDay);
+      dayKey(date).compareTo(expectedCutoff) < 0;
+      date = addDay(date)
+    ) {
+      final day = dayKey(date);
+      if (excluded.contains(day) || !subjectApplies(subject, day)) {
+        continue;
+      }
+      count += patterns
+          .where((s) => s.weekday == date.weekday && slotApplies(s, day))
+          .length;
+    }
+    if (count == 0) {
+      throw const FormatException(
+        'No earlier scheduled classes could be reconstructed. Enter exact totals instead.',
+      );
+    }
+    await (db.update(
+      db.subjectPreferences,
+    )..where((p) => p.subjectId.equals(subjectId))).write(
+      const SubjectPreferencesCompanion(
+        cutoff: Value(''),
+        historyKnown: Value(true),
+      ),
+    );
+    await load(now);
+    clearUndo();
+  });
+
   Future<void> setBaselines(
     String cutoff,
     Map<int, (int, int, bool)> totals,
@@ -1158,11 +1529,13 @@ class AttendanceRepository {
                     s.subjectId.equals(subjectId) &
                     s.weekday.equals(parseDay(originalDay).weekday) &
                     s.startMinute.equals(originalStart) &
-                    s.endMinute.equals(originalEnd) &
-                    s.active.equals(true),
+                    s.endMinute.equals(originalEnd),
               ))
-              .getSingleOrNull();
-      if (slot == null || originalDay.compareTo(slot.effectiveDay) < 0) {
+              .get();
+      final validSlots = slot
+          .where((s) => slotApplies(s, originalDay))
+          .toList();
+      if (validSlots.length != 1) {
         throw const FormatException(
           'The recurring slot has changed. Refresh the timetable.',
         );
@@ -1180,11 +1553,11 @@ class AttendanceRepository {
           .insert(
             LectureInstancesCompanion.insert(
               subjectId: subjectId,
-              slotId: Value(slot.id),
+              slotId: Value(validSlots.single.id),
               day: originalDay,
               startMinute: originalStart,
               endMinute: originalEnd,
-              room: Value(slot.room),
+              room: Value(validSlots.single.room),
             ),
           );
     }
@@ -1244,12 +1617,11 @@ class AttendanceRepository {
                   l.subjectId.isIn(subjects.map((s) => s.id)),
             ))
             .get();
-    final today = rows.where((l) => l.day == dayKey(now)).toList();
-    if (!allowAdvance && today.any((l) => !hasEnded(l.day, l.endMinute, now))) {
-      throw const FormatException(
-        'Confirm attendance for remaining classes first.',
-      );
-    }
+    final today = rows
+        .where(
+          (l) => l.day == dayKey(now) && hasStarted(l.day, l.startMinute, now),
+        )
+        .toList();
     final eligible = today.map((l) => l.id).toList();
     if (eligible.isNotEmpty) {
       await (db.update(db.lectureInstances)..where((l) => l.id.isIn(eligible)))
@@ -1348,31 +1720,11 @@ class AttendanceRepository {
         'Only unmarked, not-ended classes can move to a future tracked time.',
       );
     }
-    final slots =
-        await (db.select(db.timetableSlots)..where(
-              (s) =>
-                  s.subjectId.equals(row.subjectId) &
-                  s.active.equals(true) &
-                  s.weekday.equals(parseDay(day).weekday) &
-                  s.startMinute.equals(start) &
-                  s.endMinute.equals(end),
-            ))
-            .get();
-    final holiday =
-        await (db.select(db.holidays)
-              ..where((h) => h.semesterId.equals(term.id) & h.day.equals(day)))
-            .getSingleOrNull();
-    if (holiday == null &&
-        slots.any((s) => day.compareTo(s.effectiveDay) >= 0)) {
-      throw const FormatException(
-        'A recurring class already occupies this subject and time.',
-      );
-    }
-    // Keep a cancelled original so the recurring generator cannot recreate it.
-    await addExtra(term, row.subjectId, day, start, end, room);
+    // Cancel the original atomically before validating its replacement.
     await (db.update(db.lectureInstances)..where((l) => l.id.equals(id))).write(
       const LectureInstancesCompanion(status: Value('cancelled')),
     );
+    await addExtra(term, row.subjectId, day, start, end, room, now: now);
   });
 
   Future<SemesterSnapshot> load(DateTime now) => db.transaction(() async {
@@ -1398,14 +1750,15 @@ class AttendanceRepository {
       return SemesterSnapshot(terms, term, subjects, [], [], holidays);
     }
     final ids = subjects.map((s) => s.id).toList();
-    final slots =
+    final patterns =
         await (db.select(db.timetableSlots)
-              ..where((s) => s.subjectId.isIn(ids) & s.active.equals(true))
+              ..where((s) => s.subjectId.isIn(ids))
               ..orderBy([
                 (s) => OrderingTerm.asc(s.weekday),
                 (s) => OrderingTerm.asc(s.startMinute),
               ]))
             .get();
+    final slots = patterns.where((s) => s.active).toList();
     final existing = await (db.select(
       db.lectureInstances,
     )..where((l) => l.subjectId.isIn(ids))).get();
@@ -1430,10 +1783,14 @@ class AttendanceRepository {
       if (holidayDays.contains(day)) {
         continue;
       }
-      for (final slot in slots.where(
+      for (final slot in patterns.where(
         (s) =>
             s.weekday == date.weekday &&
-            day.compareTo(s.effectiveDay) >= 0 &&
+            slotApplies(s, day) &&
+            subjects.any(
+              (subject) =>
+                  subject.id == s.subjectId && subjectApplies(subject, day),
+            ) &&
             day.compareTo(preferences[s.subjectId]?.cutoff ?? '') >= 0,
       )) {
         if (!keys.add(
@@ -1471,15 +1828,28 @@ class AttendanceRepository {
                 (l) => OrderingTerm.asc(l.id),
               ]))
             .get();
+    final legacy = patterns
+        .where((s) => !s.active && s.untilDay == null)
+        .map((s) => s.id)
+        .toSet();
+    final visible = lectures
+        .where(
+          (l) =>
+              !(l.status == 'pending' &&
+                  legacy.contains(l.slotId) &&
+                  holidayDays.contains(l.day)),
+        )
+        .toList();
     return SemesterSnapshot(
       terms,
       term,
       subjects,
       slots,
-      lectures,
+      visible,
       holidays,
       preferences,
       now,
+      patterns,
     );
   });
 }

@@ -54,11 +54,14 @@ List<PlannedClass> futureClasses(
     if (holidays.contains(day)) {
       continue;
     }
-    for (final slot in data.slots.where(
+    for (final slot in data.patterns.where(
       (s) =>
-          s.active &&
           s.weekday == date.weekday &&
-          day.compareTo(s.effectiveDay) >= 0,
+          slotApplies(s, day) &&
+          data.subjects.any(
+            (subject) =>
+                subject.id == s.subjectId && subjectApplies(subject, day),
+          ),
     )) {
       if (day.compareTo(data.preferences[slot.subjectId]?.cutoff ?? '') < 0 ||
           hasStarted(day, slot.startMinute, now)) {

@@ -3,6 +3,13 @@ import 'package:flutter/services.dart';
 /// Android-only integration. The SQLite database remains exclusively Dart-owned.
 class AttendXPlatform {
   static const channel = MethodChannel('in.attendx.attendx/device');
+  static Future<Map<String, dynamic>> appInfo() async =>
+      (await channel.invokeMapMethod<String, dynamic>('appInfo')) ??
+      <String, dynamic>{};
+  static Future<void> openPublicLink(String url) =>
+      channel.invokeMethod<void>('openPublicLink', url);
+  static Future<bool> claimDailyUpdateCheck() async =>
+      await channel.invokeMethod<bool>('claimDailyUpdateCheck') ?? false;
   static Future<bool> saveFile(String name, String contents) async =>
       await channel.invokeMethod<bool>('saveFile', {
         'name': name,

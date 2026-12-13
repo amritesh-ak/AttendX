@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'core/calendar.dart';
@@ -10,6 +11,10 @@ import 'core/repository.dart';
 import 'features/product_screens.dart';
 import 'features/screens.dart';
 import 'features/appearance.dart';
+import 'core/app_updates.dart';
+
+String _computeReminderPlan((SemesterSnapshot, DateTime) input) =>
+    reminderPlan(input.$1, input.$2);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -59,11 +64,17 @@ class _AttendXState extends ConsumerState<AttendX> with WidgetsBindingObserver {
   DateTime _lastCheck = DateTime.now();
   bool _foreground = true;
   int? _lastOffset;
+  int _reminderGeneration = 0;
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _timer = Timer.periodic(const Duration(seconds: 30), (_) => _tick());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(_checkUpdate());
+      }
+    });
   }
 
   void _refreshIfNewDay() {
@@ -119,12 +130,59 @@ class _AttendXState extends ConsumerState<AttendX> with WidgetsBindingObserver {
       _refreshIfNewDay();
       ref.invalidate(clockProvider);
       ref.invalidate(snapshotProvider);
+      unawaited(_checkUpdate());
+    }
+  }
+
+  bool _checkingUpdate = false;
+  Future<void> _checkUpdate() async {
+    if (_checkingUpdate) {
+      return;
+    }
+    _checkingUpdate = true;
+    try {
+      if (!await AttendXPlatform.claimDailyUpdateCheck()) {
+        return;
+      }
+      final result = await checkAppUpdate();
+      if (!mounted || !_foreground || !result.available) {
+        return;
+      }
+      final messenger = _messenger.currentState;
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text('AttendX ${result.release!.version} is available.'),
+          duration: const Duration(seconds: 10),
+          action: SnackBarAction(
+            label: 'Details',
+            onPressed: () {
+              if (mounted) {
+                _router.push('/settings');
+              }
+            },
+          ),
+        ),
+      );
+    } catch (_) {
+      /* Offline or unpublished release: do not interrupt app use. */
+    } finally {
+      _checkingUpdate = false;
     }
   }
 
   Future<void> _syncReminders(SemesterSnapshot data) async {
+    final generation = ++_reminderGeneration;
     try {
-      await AttendXPlatform.syncReminders(reminderPlan(data, DateTime.now()));
+      final options = await AttendXPlatform.reminderOptions();
+      if (!mounted || generation != _reminderGeneration) {
+        return;
+      }
+      final plan = options.mask == 0
+          ? '[]'
+          : await compute(_computeReminderPlan, (data, DateTime.now()));
+      if (mounted && generation == _reminderGeneration) {
+        await AttendXPlatform.syncReminders(plan);
+      }
     } catch (_) {
       /* Android integration must not block attendance. */
     }

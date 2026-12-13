@@ -395,6 +395,28 @@ class $SubjectsTable extends Subjects
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _teachingStartMeta = const VerificationMeta(
+    'teachingStart',
+  );
+  @override
+  late final GeneratedColumn<String> teachingStart = GeneratedColumn<String>(
+    'teaching_start',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _teachingEndMeta = const VerificationMeta(
+    'teachingEnd',
+  );
+  @override
+  late final GeneratedColumn<String> teachingEnd = GeneratedColumn<String>(
+    'teaching_end',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _thresholdMeta = const VerificationMeta(
     'threshold',
   );
@@ -408,7 +430,15 @@ class $SubjectsTable extends Subjects
     defaultValue: const Constant(75),
   );
   @override
-  List<GeneratedColumn> get $columns => [id, semesterId, code, name, threshold];
+  List<GeneratedColumn> get $columns => [
+    id,
+    semesterId,
+    code,
+    name,
+    teachingStart,
+    teachingEnd,
+    threshold,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -448,6 +478,24 @@ class $SubjectsTable extends Subjects
     } else if (isInserting) {
       context.missing(_nameMeta);
     }
+    if (data.containsKey('teaching_start')) {
+      context.handle(
+        _teachingStartMeta,
+        teachingStart.isAcceptableOrUnknown(
+          data['teaching_start']!,
+          _teachingStartMeta,
+        ),
+      );
+    }
+    if (data.containsKey('teaching_end')) {
+      context.handle(
+        _teachingEndMeta,
+        teachingEnd.isAcceptableOrUnknown(
+          data['teaching_end']!,
+          _teachingEndMeta,
+        ),
+      );
+    }
     if (data.containsKey('threshold')) {
       context.handle(
         _thresholdMeta,
@@ -483,6 +531,14 @@ class $SubjectsTable extends Subjects
         DriftSqlType.string,
         data['${effectivePrefix}name'],
       )!,
+      teachingStart: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}teaching_start'],
+      ),
+      teachingEnd: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}teaching_end'],
+      ),
       threshold: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}threshold'],
@@ -501,12 +557,16 @@ class SubjectRow extends DataClass implements Insertable<SubjectRow> {
   final int semesterId;
   final String code;
   final String name;
+  final String? teachingStart;
+  final String? teachingEnd;
   final int threshold;
   const SubjectRow({
     required this.id,
     required this.semesterId,
     required this.code,
     required this.name,
+    this.teachingStart,
+    this.teachingEnd,
     required this.threshold,
   });
   @override
@@ -516,6 +576,12 @@ class SubjectRow extends DataClass implements Insertable<SubjectRow> {
     map['semester_id'] = Variable<int>(semesterId);
     map['code'] = Variable<String>(code);
     map['name'] = Variable<String>(name);
+    if (!nullToAbsent || teachingStart != null) {
+      map['teaching_start'] = Variable<String>(teachingStart);
+    }
+    if (!nullToAbsent || teachingEnd != null) {
+      map['teaching_end'] = Variable<String>(teachingEnd);
+    }
     map['threshold'] = Variable<int>(threshold);
     return map;
   }
@@ -526,6 +592,12 @@ class SubjectRow extends DataClass implements Insertable<SubjectRow> {
       semesterId: Value(semesterId),
       code: Value(code),
       name: Value(name),
+      teachingStart: teachingStart == null && nullToAbsent
+          ? const Value.absent()
+          : Value(teachingStart),
+      teachingEnd: teachingEnd == null && nullToAbsent
+          ? const Value.absent()
+          : Value(teachingEnd),
       threshold: Value(threshold),
     );
   }
@@ -540,6 +612,8 @@ class SubjectRow extends DataClass implements Insertable<SubjectRow> {
       semesterId: serializer.fromJson<int>(json['semesterId']),
       code: serializer.fromJson<String>(json['code']),
       name: serializer.fromJson<String>(json['name']),
+      teachingStart: serializer.fromJson<String?>(json['teachingStart']),
+      teachingEnd: serializer.fromJson<String?>(json['teachingEnd']),
       threshold: serializer.fromJson<int>(json['threshold']),
     );
   }
@@ -551,6 +625,8 @@ class SubjectRow extends DataClass implements Insertable<SubjectRow> {
       'semesterId': serializer.toJson<int>(semesterId),
       'code': serializer.toJson<String>(code),
       'name': serializer.toJson<String>(name),
+      'teachingStart': serializer.toJson<String?>(teachingStart),
+      'teachingEnd': serializer.toJson<String?>(teachingEnd),
       'threshold': serializer.toJson<int>(threshold),
     };
   }
@@ -560,12 +636,18 @@ class SubjectRow extends DataClass implements Insertable<SubjectRow> {
     int? semesterId,
     String? code,
     String? name,
+    Value<String?> teachingStart = const Value.absent(),
+    Value<String?> teachingEnd = const Value.absent(),
     int? threshold,
   }) => SubjectRow(
     id: id ?? this.id,
     semesterId: semesterId ?? this.semesterId,
     code: code ?? this.code,
     name: name ?? this.name,
+    teachingStart: teachingStart.present
+        ? teachingStart.value
+        : this.teachingStart,
+    teachingEnd: teachingEnd.present ? teachingEnd.value : this.teachingEnd,
     threshold: threshold ?? this.threshold,
   );
   SubjectRow copyWithCompanion(SubjectsCompanion data) {
@@ -576,6 +658,12 @@ class SubjectRow extends DataClass implements Insertable<SubjectRow> {
           : this.semesterId,
       code: data.code.present ? data.code.value : this.code,
       name: data.name.present ? data.name.value : this.name,
+      teachingStart: data.teachingStart.present
+          ? data.teachingStart.value
+          : this.teachingStart,
+      teachingEnd: data.teachingEnd.present
+          ? data.teachingEnd.value
+          : this.teachingEnd,
       threshold: data.threshold.present ? data.threshold.value : this.threshold,
     );
   }
@@ -587,13 +675,23 @@ class SubjectRow extends DataClass implements Insertable<SubjectRow> {
           ..write('semesterId: $semesterId, ')
           ..write('code: $code, ')
           ..write('name: $name, ')
+          ..write('teachingStart: $teachingStart, ')
+          ..write('teachingEnd: $teachingEnd, ')
           ..write('threshold: $threshold')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, semesterId, code, name, threshold);
+  int get hashCode => Object.hash(
+    id,
+    semesterId,
+    code,
+    name,
+    teachingStart,
+    teachingEnd,
+    threshold,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -602,6 +700,8 @@ class SubjectRow extends DataClass implements Insertable<SubjectRow> {
           other.semesterId == this.semesterId &&
           other.code == this.code &&
           other.name == this.name &&
+          other.teachingStart == this.teachingStart &&
+          other.teachingEnd == this.teachingEnd &&
           other.threshold == this.threshold);
 }
 
@@ -610,12 +710,16 @@ class SubjectsCompanion extends UpdateCompanion<SubjectRow> {
   final Value<int> semesterId;
   final Value<String> code;
   final Value<String> name;
+  final Value<String?> teachingStart;
+  final Value<String?> teachingEnd;
   final Value<int> threshold;
   const SubjectsCompanion({
     this.id = const Value.absent(),
     this.semesterId = const Value.absent(),
     this.code = const Value.absent(),
     this.name = const Value.absent(),
+    this.teachingStart = const Value.absent(),
+    this.teachingEnd = const Value.absent(),
     this.threshold = const Value.absent(),
   });
   SubjectsCompanion.insert({
@@ -623,6 +727,8 @@ class SubjectsCompanion extends UpdateCompanion<SubjectRow> {
     required int semesterId,
     required String code,
     required String name,
+    this.teachingStart = const Value.absent(),
+    this.teachingEnd = const Value.absent(),
     this.threshold = const Value.absent(),
   }) : semesterId = Value(semesterId),
        code = Value(code),
@@ -632,6 +738,8 @@ class SubjectsCompanion extends UpdateCompanion<SubjectRow> {
     Expression<int>? semesterId,
     Expression<String>? code,
     Expression<String>? name,
+    Expression<String>? teachingStart,
+    Expression<String>? teachingEnd,
     Expression<int>? threshold,
   }) {
     return RawValuesInsertable({
@@ -639,6 +747,8 @@ class SubjectsCompanion extends UpdateCompanion<SubjectRow> {
       if (semesterId != null) 'semester_id': semesterId,
       if (code != null) 'code': code,
       if (name != null) 'name': name,
+      if (teachingStart != null) 'teaching_start': teachingStart,
+      if (teachingEnd != null) 'teaching_end': teachingEnd,
       if (threshold != null) 'threshold': threshold,
     });
   }
@@ -648,6 +758,8 @@ class SubjectsCompanion extends UpdateCompanion<SubjectRow> {
     Value<int>? semesterId,
     Value<String>? code,
     Value<String>? name,
+    Value<String?>? teachingStart,
+    Value<String?>? teachingEnd,
     Value<int>? threshold,
   }) {
     return SubjectsCompanion(
@@ -655,6 +767,8 @@ class SubjectsCompanion extends UpdateCompanion<SubjectRow> {
       semesterId: semesterId ?? this.semesterId,
       code: code ?? this.code,
       name: name ?? this.name,
+      teachingStart: teachingStart ?? this.teachingStart,
+      teachingEnd: teachingEnd ?? this.teachingEnd,
       threshold: threshold ?? this.threshold,
     );
   }
@@ -674,6 +788,12 @@ class SubjectsCompanion extends UpdateCompanion<SubjectRow> {
     if (name.present) {
       map['name'] = Variable<String>(name.value);
     }
+    if (teachingStart.present) {
+      map['teaching_start'] = Variable<String>(teachingStart.value);
+    }
+    if (teachingEnd.present) {
+      map['teaching_end'] = Variable<String>(teachingEnd.value);
+    }
     if (threshold.present) {
       map['threshold'] = Variable<int>(threshold.value);
     }
@@ -687,6 +807,8 @@ class SubjectsCompanion extends UpdateCompanion<SubjectRow> {
           ..write('semesterId: $semesterId, ')
           ..write('code: $code, ')
           ..write('name: $name, ')
+          ..write('teachingStart: $teachingStart, ')
+          ..write('teachingEnd: $teachingEnd, ')
           ..write('threshold: $threshold')
           ..write(')'))
         .toString();
@@ -780,6 +902,17 @@ class $TimetableSlotsTable extends TimetableSlots
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _untilDayMeta = const VerificationMeta(
+    'untilDay',
+  );
+  @override
+  late final GeneratedColumn<String> untilDay = GeneratedColumn<String>(
+    'until_day',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _activeMeta = const VerificationMeta('active');
   @override
   late final GeneratedColumn<bool> active = GeneratedColumn<bool>(
@@ -802,6 +935,7 @@ class $TimetableSlotsTable extends TimetableSlots
     endMinute,
     room,
     effectiveDay,
+    untilDay,
     active,
   ];
   @override
@@ -871,6 +1005,12 @@ class $TimetableSlotsTable extends TimetableSlots
     } else if (isInserting) {
       context.missing(_effectiveDayMeta);
     }
+    if (data.containsKey('until_day')) {
+      context.handle(
+        _untilDayMeta,
+        untilDay.isAcceptableOrUnknown(data['until_day']!, _untilDayMeta),
+      );
+    }
     if (data.containsKey('active')) {
       context.handle(
         _activeMeta,
@@ -914,6 +1054,10 @@ class $TimetableSlotsTable extends TimetableSlots
         DriftSqlType.string,
         data['${effectivePrefix}effective_day'],
       )!,
+      untilDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}until_day'],
+      ),
       active: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}active'],
@@ -935,6 +1079,7 @@ class SlotRow extends DataClass implements Insertable<SlotRow> {
   final int endMinute;
   final String room;
   final String effectiveDay;
+  final String? untilDay;
   final bool active;
   const SlotRow({
     required this.id,
@@ -944,6 +1089,7 @@ class SlotRow extends DataClass implements Insertable<SlotRow> {
     required this.endMinute,
     required this.room,
     required this.effectiveDay,
+    this.untilDay,
     required this.active,
   });
   @override
@@ -956,6 +1102,9 @@ class SlotRow extends DataClass implements Insertable<SlotRow> {
     map['end_minute'] = Variable<int>(endMinute);
     map['room'] = Variable<String>(room);
     map['effective_day'] = Variable<String>(effectiveDay);
+    if (!nullToAbsent || untilDay != null) {
+      map['until_day'] = Variable<String>(untilDay);
+    }
     map['active'] = Variable<bool>(active);
     return map;
   }
@@ -969,6 +1118,9 @@ class SlotRow extends DataClass implements Insertable<SlotRow> {
       endMinute: Value(endMinute),
       room: Value(room),
       effectiveDay: Value(effectiveDay),
+      untilDay: untilDay == null && nullToAbsent
+          ? const Value.absent()
+          : Value(untilDay),
       active: Value(active),
     );
   }
@@ -986,6 +1138,7 @@ class SlotRow extends DataClass implements Insertable<SlotRow> {
       endMinute: serializer.fromJson<int>(json['endMinute']),
       room: serializer.fromJson<String>(json['room']),
       effectiveDay: serializer.fromJson<String>(json['effectiveDay']),
+      untilDay: serializer.fromJson<String?>(json['untilDay']),
       active: serializer.fromJson<bool>(json['active']),
     );
   }
@@ -1000,6 +1153,7 @@ class SlotRow extends DataClass implements Insertable<SlotRow> {
       'endMinute': serializer.toJson<int>(endMinute),
       'room': serializer.toJson<String>(room),
       'effectiveDay': serializer.toJson<String>(effectiveDay),
+      'untilDay': serializer.toJson<String?>(untilDay),
       'active': serializer.toJson<bool>(active),
     };
   }
@@ -1012,6 +1166,7 @@ class SlotRow extends DataClass implements Insertable<SlotRow> {
     int? endMinute,
     String? room,
     String? effectiveDay,
+    Value<String?> untilDay = const Value.absent(),
     bool? active,
   }) => SlotRow(
     id: id ?? this.id,
@@ -1021,6 +1176,7 @@ class SlotRow extends DataClass implements Insertable<SlotRow> {
     endMinute: endMinute ?? this.endMinute,
     room: room ?? this.room,
     effectiveDay: effectiveDay ?? this.effectiveDay,
+    untilDay: untilDay.present ? untilDay.value : this.untilDay,
     active: active ?? this.active,
   );
   SlotRow copyWithCompanion(TimetableSlotsCompanion data) {
@@ -1036,6 +1192,7 @@ class SlotRow extends DataClass implements Insertable<SlotRow> {
       effectiveDay: data.effectiveDay.present
           ? data.effectiveDay.value
           : this.effectiveDay,
+      untilDay: data.untilDay.present ? data.untilDay.value : this.untilDay,
       active: data.active.present ? data.active.value : this.active,
     );
   }
@@ -1050,6 +1207,7 @@ class SlotRow extends DataClass implements Insertable<SlotRow> {
           ..write('endMinute: $endMinute, ')
           ..write('room: $room, ')
           ..write('effectiveDay: $effectiveDay, ')
+          ..write('untilDay: $untilDay, ')
           ..write('active: $active')
           ..write(')'))
         .toString();
@@ -1064,6 +1222,7 @@ class SlotRow extends DataClass implements Insertable<SlotRow> {
     endMinute,
     room,
     effectiveDay,
+    untilDay,
     active,
   );
   @override
@@ -1077,6 +1236,7 @@ class SlotRow extends DataClass implements Insertable<SlotRow> {
           other.endMinute == this.endMinute &&
           other.room == this.room &&
           other.effectiveDay == this.effectiveDay &&
+          other.untilDay == this.untilDay &&
           other.active == this.active);
 }
 
@@ -1088,6 +1248,7 @@ class TimetableSlotsCompanion extends UpdateCompanion<SlotRow> {
   final Value<int> endMinute;
   final Value<String> room;
   final Value<String> effectiveDay;
+  final Value<String?> untilDay;
   final Value<bool> active;
   const TimetableSlotsCompanion({
     this.id = const Value.absent(),
@@ -1097,6 +1258,7 @@ class TimetableSlotsCompanion extends UpdateCompanion<SlotRow> {
     this.endMinute = const Value.absent(),
     this.room = const Value.absent(),
     this.effectiveDay = const Value.absent(),
+    this.untilDay = const Value.absent(),
     this.active = const Value.absent(),
   });
   TimetableSlotsCompanion.insert({
@@ -1107,6 +1269,7 @@ class TimetableSlotsCompanion extends UpdateCompanion<SlotRow> {
     required int endMinute,
     this.room = const Value.absent(),
     required String effectiveDay,
+    this.untilDay = const Value.absent(),
     this.active = const Value.absent(),
   }) : subjectId = Value(subjectId),
        weekday = Value(weekday),
@@ -1121,6 +1284,7 @@ class TimetableSlotsCompanion extends UpdateCompanion<SlotRow> {
     Expression<int>? endMinute,
     Expression<String>? room,
     Expression<String>? effectiveDay,
+    Expression<String>? untilDay,
     Expression<bool>? active,
   }) {
     return RawValuesInsertable({
@@ -1131,6 +1295,7 @@ class TimetableSlotsCompanion extends UpdateCompanion<SlotRow> {
       if (endMinute != null) 'end_minute': endMinute,
       if (room != null) 'room': room,
       if (effectiveDay != null) 'effective_day': effectiveDay,
+      if (untilDay != null) 'until_day': untilDay,
       if (active != null) 'active': active,
     });
   }
@@ -1143,6 +1308,7 @@ class TimetableSlotsCompanion extends UpdateCompanion<SlotRow> {
     Value<int>? endMinute,
     Value<String>? room,
     Value<String>? effectiveDay,
+    Value<String?>? untilDay,
     Value<bool>? active,
   }) {
     return TimetableSlotsCompanion(
@@ -1153,6 +1319,7 @@ class TimetableSlotsCompanion extends UpdateCompanion<SlotRow> {
       endMinute: endMinute ?? this.endMinute,
       room: room ?? this.room,
       effectiveDay: effectiveDay ?? this.effectiveDay,
+      untilDay: untilDay ?? this.untilDay,
       active: active ?? this.active,
     );
   }
@@ -1181,6 +1348,9 @@ class TimetableSlotsCompanion extends UpdateCompanion<SlotRow> {
     if (effectiveDay.present) {
       map['effective_day'] = Variable<String>(effectiveDay.value);
     }
+    if (untilDay.present) {
+      map['until_day'] = Variable<String>(untilDay.value);
+    }
     if (active.present) {
       map['active'] = Variable<bool>(active.value);
     }
@@ -1197,6 +1367,7 @@ class TimetableSlotsCompanion extends UpdateCompanion<SlotRow> {
           ..write('endMinute: $endMinute, ')
           ..write('room: $room, ')
           ..write('effectiveDay: $effectiveDay, ')
+          ..write('untilDay: $untilDay, ')
           ..write('active: $active')
           ..write(')'))
         .toString();
@@ -2891,6 +3062,8 @@ typedef $$SubjectsTableCreateCompanionBuilder =
       required int semesterId,
       required String code,
       required String name,
+      Value<String?> teachingStart,
+      Value<String?> teachingEnd,
       Value<int> threshold,
     });
 typedef $$SubjectsTableUpdateCompanionBuilder =
@@ -2899,6 +3072,8 @@ typedef $$SubjectsTableUpdateCompanionBuilder =
       Value<int> semesterId,
       Value<String> code,
       Value<String> name,
+      Value<String?> teachingStart,
+      Value<String?> teachingEnd,
       Value<int> threshold,
     });
 
@@ -3004,6 +3179,16 @@ class $$SubjectsTableFilterComposer
 
   ColumnFilters<String> get name => $composableBuilder(
     column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get teachingStart => $composableBuilder(
+    column: $table.teachingStart,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get teachingEnd => $composableBuilder(
+    column: $table.teachingEnd,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3135,6 +3320,16 @@ class $$SubjectsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get teachingStart => $composableBuilder(
+    column: $table.teachingStart,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get teachingEnd => $composableBuilder(
+    column: $table.teachingEnd,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get threshold => $composableBuilder(
     column: $table.threshold,
     builder: (column) => ColumnOrderings(column),
@@ -3181,6 +3376,16 @@ class $$SubjectsTableAnnotationComposer
 
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get teachingStart => $composableBuilder(
+    column: $table.teachingStart,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get teachingEnd => $composableBuilder(
+    column: $table.teachingEnd,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<int> get threshold =>
       $composableBuilder(column: $table.threshold, builder: (column) => column);
@@ -3322,12 +3527,16 @@ class $$SubjectsTableTableManager
                 Value<int> semesterId = const Value.absent(),
                 Value<String> code = const Value.absent(),
                 Value<String> name = const Value.absent(),
+                Value<String?> teachingStart = const Value.absent(),
+                Value<String?> teachingEnd = const Value.absent(),
                 Value<int> threshold = const Value.absent(),
               }) => SubjectsCompanion(
                 id: id,
                 semesterId: semesterId,
                 code: code,
                 name: name,
+                teachingStart: teachingStart,
+                teachingEnd: teachingEnd,
                 threshold: threshold,
               ),
           createCompanionCallback:
@@ -3336,12 +3545,16 @@ class $$SubjectsTableTableManager
                 required int semesterId,
                 required String code,
                 required String name,
+                Value<String?> teachingStart = const Value.absent(),
+                Value<String?> teachingEnd = const Value.absent(),
                 Value<int> threshold = const Value.absent(),
               }) => SubjectsCompanion.insert(
                 id: id,
                 semesterId: semesterId,
                 code: code,
                 name: name,
+                teachingStart: teachingStart,
+                teachingEnd: teachingEnd,
                 threshold: threshold,
               ),
           withReferenceMapper: (p0) => p0
@@ -3496,6 +3709,7 @@ typedef $$TimetableSlotsTableCreateCompanionBuilder =
       required int endMinute,
       Value<String> room,
       required String effectiveDay,
+      Value<String?> untilDay,
       Value<bool> active,
     });
 typedef $$TimetableSlotsTableUpdateCompanionBuilder =
@@ -3507,6 +3721,7 @@ typedef $$TimetableSlotsTableUpdateCompanionBuilder =
       Value<int> endMinute,
       Value<String> room,
       Value<String> effectiveDay,
+      Value<String?> untilDay,
       Value<bool> active,
     });
 
@@ -3592,6 +3807,11 @@ class $$TimetableSlotsTableFilterComposer
 
   ColumnFilters<String> get effectiveDay => $composableBuilder(
     column: $table.effectiveDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get untilDay => $composableBuilder(
+    column: $table.untilDay,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3688,6 +3908,11 @@ class $$TimetableSlotsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get untilDay => $composableBuilder(
+    column: $table.untilDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get active => $composableBuilder(
     column: $table.active,
     builder: (column) => ColumnOrderings(column),
@@ -3747,6 +3972,9 @@ class $$TimetableSlotsTableAnnotationComposer
     column: $table.effectiveDay,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get untilDay =>
+      $composableBuilder(column: $table.untilDay, builder: (column) => column);
 
   GeneratedColumn<bool> get active =>
       $composableBuilder(column: $table.active, builder: (column) => column);
@@ -3837,6 +4065,7 @@ class $$TimetableSlotsTableTableManager
                 Value<int> endMinute = const Value.absent(),
                 Value<String> room = const Value.absent(),
                 Value<String> effectiveDay = const Value.absent(),
+                Value<String?> untilDay = const Value.absent(),
                 Value<bool> active = const Value.absent(),
               }) => TimetableSlotsCompanion(
                 id: id,
@@ -3846,6 +4075,7 @@ class $$TimetableSlotsTableTableManager
                 endMinute: endMinute,
                 room: room,
                 effectiveDay: effectiveDay,
+                untilDay: untilDay,
                 active: active,
               ),
           createCompanionCallback:
@@ -3857,6 +4087,7 @@ class $$TimetableSlotsTableTableManager
                 required int endMinute,
                 Value<String> room = const Value.absent(),
                 required String effectiveDay,
+                Value<String?> untilDay = const Value.absent(),
                 Value<bool> active = const Value.absent(),
               }) => TimetableSlotsCompanion.insert(
                 id: id,
@@ -3866,6 +4097,7 @@ class $$TimetableSlotsTableTableManager
                 endMinute: endMinute,
                 room: room,
                 effectiveDay: effectiveDay,
+                untilDay: untilDay,
                 active: active,
               ),
           withReferenceMapper: (p0) => p0

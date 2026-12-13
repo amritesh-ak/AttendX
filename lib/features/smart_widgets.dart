@@ -246,12 +246,17 @@ class HistoryCalendar extends StatelessWidget {
     required this.selectedDay,
     required this.onMonth,
     required this.onDay,
+    this.earlierDates = const {},
+    this.firstMonth,
+    this.lastMonth,
   });
   final DateTime month;
   final List<LectureRow> rows;
   final String? selectedDay;
   final ValueChanged<DateTime> onMonth;
   final ValueChanged<String> onDay;
+  final Map<String, int> earlierDates;
+  final DateTime? firstMonth, lastMonth;
   @override
   Widget build(BuildContext context) {
     final first = DateTime(month.year, month.month);
@@ -266,6 +271,7 @@ class HistoryCalendar extends StatelessWidget {
       'present' => colors.primary,
       'absent' => colors.error,
       'cancelled' => colors.outline,
+      'earlier' => colors.tertiary,
       _ => Colors.amber.shade800,
     };
     return Card(
@@ -277,8 +283,9 @@ class HistoryCalendar extends StatelessWidget {
               children: [
                 IconButton(
                   tooltip: 'Previous month',
-                  onPressed: () =>
-                      onMonth(DateTime(month.year, month.month - 1)),
+                  onPressed: firstMonth != null && !first.isAfter(firstMonth!)
+                      ? null
+                      : () => onMonth(DateTime(month.year, month.month - 1)),
                   icon: const Icon(Icons.chevron_left),
                 ),
                 Expanded(
@@ -289,8 +296,9 @@ class HistoryCalendar extends StatelessWidget {
                 ),
                 IconButton(
                   tooltip: 'Next month',
-                  onPressed: () =>
-                      onMonth(DateTime(month.year, month.month + 1)),
+                  onPressed: lastMonth != null && !first.isBefore(lastMonth!)
+                      ? null
+                      : () => onMonth(DateTime(month.year, month.month + 1)),
                   icon: const Icon(Icons.chevron_right),
                 ),
               ],
@@ -315,7 +323,11 @@ class HistoryCalendar extends StatelessWidget {
                           final key = dayKey(
                             DateTime(month.year, month.month, n),
                           );
-                          final states = byDay[key] ?? const <String>{};
+                          final states =
+                              byDay[key] ??
+                              (earlierDates.containsKey(key)
+                                  ? const <String>{'earlier'}
+                                  : const <String>{});
                           return Semantics(
                             label: '$key ${states.join(', ')}',
                             button: true,
@@ -327,13 +339,28 @@ class HistoryCalendar extends StatelessWidget {
                                 decoration: BoxDecoration(
                                   color: selectedDay == key
                                       ? colors.primaryContainer
+                                      : states.isEmpty
+                                      ? null
+                                      : color(states.first).withAlpha(20),
+                                  border: selectedDay == key
+                                      ? Border.all(color: colors.primary)
                                       : null,
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Text('$n'),
+                                    Text(
+                                      '$n',
+                                      style: TextStyle(
+                                        fontWeight: states.isEmpty
+                                            ? FontWeight.normal
+                                            : FontWeight.w700,
+                                        color: states.isEmpty
+                                            ? colors.onSurfaceVariant
+                                            : colors.onSurface,
+                                      ),
+                                    ),
                                     if (states.isNotEmpty)
                                       Row(
                                         mainAxisAlignment:
@@ -379,6 +406,11 @@ class HistoryCalendar extends StatelessWidget {
                   ),
               ],
             ),
+            if (earlierDates.isNotEmpty)
+              Text(
+                '● Earlier timetable (not individual attendance)',
+                style: TextStyle(color: color('earlier'), fontSize: 12),
+              ),
             if (selectedDay != null)
               TextButton(
                 onPressed: () => onDay(selectedDay!),

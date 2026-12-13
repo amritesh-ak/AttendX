@@ -90,6 +90,8 @@ String reminderPlan(SemesterSnapshot? data, DateTime now) {
       'id': '${term.id}/pre/${l.key}',
       'at': alert.millisecondsSinceEpoch,
       'expires': starts.millisecondsSinceEpoch,
+      'day': l.day,
+      'minute': l.start,
       'kind': 'pre',
       'title': subject.name,
       'body':
@@ -106,6 +108,8 @@ String reminderPlan(SemesterSnapshot? data, DateTime now) {
       'id': '${term.id}/daily/${entry.key}',
       'at': end.millisecondsSinceEpoch,
       'expires': expiry.millisecondsSinceEpoch,
+      'day': entry.key,
+      'minute': dailyEnd[entry.key]!,
       'kind': 'daily',
       'title': 'Attendance check',
       'body': 'Review any unmarked classes from ${entry.key}.',

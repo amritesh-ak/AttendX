@@ -1,3 +1,10 @@
+# V1.6.0 — Production-readiness candidate
+
+- Date-versioned timetable history, subject dates, safe semester deletion and mid-semester tracking.
+- Started-only bulk attendance, overlap checks, form retention and import normalization.
+- Bounded cancellable networking, wall-clock reminder queue and official app update channel.
+- Schema 3 / v3 backups with v2 compatibility; local build and device QA required.
+
 # Changelog
 
 ## 1.5.0 — smart and reliable development candidate

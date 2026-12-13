@@ -28,6 +28,9 @@ TimetableImport parseTabularTimetable({
           .split(line.contains('\t') ? '\t' : '|')
           .map((cell) => cell.trim())
           .toList();
+      while (cells.length > max && cells.last.isEmpty) {
+        cells.removeLast();
+      }
       if (cells.length < min || cells.length > max) {
         throw FormatException(
           '$label row ${i + 1}: expected $min–$max columns.',
@@ -48,7 +51,12 @@ TimetableImport parseTabularTimetable({
       'saturday',
       'sunday',
     ];
-    final lower = value.toLowerCase();
+    final raw = value.toLowerCase();
+    final lower = raw == 'tues'
+        ? 'tue'
+        : raw == 'thurs' || raw == 'thur'
+        ? 'thu'
+        : raw;
     final numeric = int.tryParse(lower);
     if (numeric != null && numeric >= 1 && numeric <= 7) {
       return numeric;
@@ -76,7 +84,9 @@ TimetableImport parseTabularTimetable({
           'code': row[0],
           'name': row[1],
           if (row.length == 3 && row[2].isNotEmpty)
-            'threshold': int.tryParse(row[2]) ?? -1,
+            'threshold':
+                int.tryParse(row[2].replaceFirst(RegExp(r'%$'), '').trim()) ??
+                -1,
         },
     ],
     'slots': [

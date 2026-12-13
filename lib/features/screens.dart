@@ -3,12 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../core/calendar.dart';
 import '../core/database.dart';
-import '../core/download.dart';
 import '../core/import_data.dart';
 import '../core/providers.dart';
 import 'catalog_picker.dart';
 import '../core/smart_advice.dart';
 import 'smart_widgets.dart';
+import 'earlier_attendance.dart';
+import 'weekly_timetable.dart';
 import '../core/platform.dart';
 import '../core/repository.dart';
 import '../core/tabular_import.dart';
@@ -156,6 +157,9 @@ class HomeScreen extends ConsumerWidget {
           final previous = data.previousPending(now);
           final pendingToday = todays
               .where((l) => l.status == 'pending')
+              .toList();
+          final startedPending = pendingToday
+              .where((l) => hasStarted(l.day, l.startMinute, now))
               .toList();
           final upcoming = todays
               .where(
@@ -383,18 +387,14 @@ class HomeScreen extends ConsumerWidget {
                     ),
                   if (todays.isEmpty)
                     _panel(context, const Text('No classes scheduled today.')),
-                  if (pendingToday.isNotEmpty)
+                  if (startedPending.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 6),
                       child: FilledButton.icon(
-                        onPressed: () => markRemaining(
-                          context,
-                          ref,
-                          pendingToday,
-                          allToday: todays,
-                        ),
+                        onPressed: () =>
+                            markRemaining(context, ref, startedPending),
                         icon: const Icon(Icons.done_all),
-                        label: const Text('Mark all remaining present'),
+                        label: const Text('Mark started classes present'),
                       ),
                     ),
                   for (final lecture in todays)
@@ -1199,11 +1199,18 @@ class SubjectScreen extends ConsumerWidget {
                   ),
                   color: colors.surfaceContainerLow,
                 ),
-              if (!b.historyKnown)
+              if (data.hasConflictingRecords(id))
                 _panel(
                   context,
                   const Text(
-                    'Earlier aggregate attendance is unknown. Resolve it before relying on advice.',
+                    'Overlapping attendance records found. Review and cancel the duplicate in Previous attendance; bunk advice is withheld.',
+                  ),
+                ),
+              if (data.preferences[id]?.historyKnown == false)
+                _panel(
+                  context,
+                  const Text(
+                    'Earlier aggregate attendance is unknown. Enter totals before relying on advice.',
                   ),
                 ),
               if (b.recoveryPossible == false)
@@ -1223,24 +1230,23 @@ class SubjectScreen extends ConsumerWidget {
                   ),
                 ),
               if (data.preferences[id]?.cutoff.isNotEmpty == true) ...[
-                Text(
-                  'Earlier totals before ${data.preferences[id]!.cutoff}: ${data.preferences[id]!.priorPresent} present, ${data.preferences[id]!.priorAbsent} absent',
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => baselineForm(context, ref, data, subject),
-                  icon: const Icon(Icons.edit_calendar),
-                  label: const Text('Correct legacy earlier totals'),
-                ),
+                if (data.preferences[id]!.historyKnown)
+                  Text(
+                    'Earlier totals before ${data.preferences[id]!.cutoff}: ${data.preferences[id]!.priorPresent} present, ${data.preferences[id]!.priorAbsent} absent',
+                  ),
               ],
               _section(context, 'Manage subject'),
               Card(
                 child: ListTile(
                   leading: const Icon(Icons.history),
                   title: const Text('Previous attendance'),
-                  subtitle: Text(
-                    previous.isEmpty
-                        ? 'View or correct records'
-                        : '${previous.length} previous lectures pending',
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Enter or correct earlier attendance'),
+                      if (previous.isNotEmpty)
+                        Text('${previous.length} previous lectures pending'),
+                    ],
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => context.push('/subject/$id/history'),
@@ -1312,7 +1318,8 @@ class SubjectHistoryScreen extends ConsumerStatefulWidget {
 
 class _SubjectHistoryScreenState extends ConsumerState<SubjectHistoryScreen> {
   late String _filter = widget.initialPending ? 'pending' : 'all';
-  bool _calendar = false;
+  late bool _calendar = !widget.initialPending;
+  bool _totals = false;
   bool _selecting = false;
   String? _day;
   DateTime? _month;
@@ -1342,16 +1349,42 @@ class _SubjectHistoryScreenState extends ConsumerState<SubjectHistoryScreen> {
               .toList()
               .reversed
               .toList();
+          final term = data.term!;
+          final today = dayKey(now);
+          final lastDay = today.compareTo(term.endDay) > 0
+              ? term.endDay
+              : today.compareTo(term.startDay) < 0
+              ? term.startDay
+              : today;
+          final firstMonth = DateTime(
+            parseDay(term.startDay).year,
+            parseDay(term.startDay).month,
+          );
+          final lastMonth = DateTime(
+            parseDay(lastDay).year,
+            parseDay(lastDay).month,
+          );
+          final candidate = _month ?? lastMonth;
+          final month = candidate.isBefore(firstMonth)
+              ? firstMonth
+              : candidate.isAfter(lastMonth)
+              ? lastMonth
+              : candidate;
+          final monthKey = dayKey(month).substring(0, 7);
+          final pref = data.preferences[subject.id];
+          final cutoff = pref?.cutoff ?? '';
+          final earlierDates = earlierScheduledDates(data, subject, cutoff);
           final rows = history
               .where(
                 (l) =>
                     (_filter == 'all' || l.status == _filter) &&
-                    (!_calendar || _day == null || l.day == _day),
+                    (!_calendar ||
+                        (_day == null
+                            ? l.day.startsWith(monthKey)
+                            : l.day == _day)),
               )
               .toList();
-          final selected = history
-              .where((l) => _selected.contains(l.id))
-              .toList();
+          final selected = rows.where((l) => _selected.contains(l.id)).toList();
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -1374,12 +1407,16 @@ class _SubjectHistoryScreenState extends ConsumerState<SubjectHistoryScreen> {
                     onSelected: (_) => setState(() {
                       _calendar = false;
                       _day = null;
+                      _selected.clear();
                     }),
                   ),
                   ChoiceChip(
                     label: const Text('Calendar'),
                     selected: _calendar,
-                    onSelected: (_) => setState(() => _calendar = true),
+                    onSelected: (_) => setState(() {
+                      _calendar = true;
+                      _selected.clear();
+                    }),
                   ),
                   FilterChip(
                     label: const Text('Select'),
@@ -1391,17 +1428,116 @@ class _SubjectHistoryScreenState extends ConsumerState<SubjectHistoryScreen> {
                   ),
                 ],
               ),
-              if (_calendar)
+              if (_calendar) ...[
                 HistoryCalendar(
-                  month: _month ?? DateTime(now.year, now.month),
+                  month: month,
                   rows: history,
+                  earlierDates: earlierDates,
+                  firstMonth: firstMonth,
+                  lastMonth: lastMonth,
                   selectedDay: _day,
                   onMonth: (m) => setState(() {
                     _month = m;
                     _day = null;
+                    _selected.clear();
                   }),
-                  onDay: (d) => setState(() => _day = _day == d ? null : d),
+                  onDay: (d) => setState(() {
+                    _day = _day == d ? null : d;
+                    _selected.clear();
+                  }),
                 ),
+                if (_day != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      'Selected date: $_day',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                if (_day != null && earlierDates.containsKey(_day))
+                  const Text(
+                    'This date belongs to the earlier totals period. The timetable does not establish actual attendance on that date.',
+                  ),
+              ],
+              if (!widget.initialPending || _calendar) ...[
+                if (pref != null && cutoff.isNotEmpty)
+                  _panel(
+                    context,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Before $cutoff',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        Text(
+                          pref.historyKnown
+                              ? '${pref.priorPresent} attended · ${pref.priorAbsent} missed (totals only)'
+                              : 'Earlier totals not entered. Bunk advice is unavailable.',
+                        ),
+                        if (!pref.historyKnown && earlierDates.isNotEmpty)
+                          TextButton.icon(
+                            icon: const Icon(Icons.calendar_month_outlined),
+                            label: const Text(
+                              'Track earlier dates individually',
+                            ),
+                            onPressed: () async {
+                              if (!await confirm(
+                                    context,
+                                    'Reconstruct earlier timetable?',
+                                    'The available timetable will generate unmarked classes before $cutoff. Review every date, add missing classes and cancel classes that did not happen. Continue only if you can verify the earlier schedule.',
+                                    action: 'Track by date',
+                                  ) ||
+                                  !context.mounted) {
+                                return;
+                              }
+                              if (await mutate(
+                                    context,
+                                    ref,
+                                    (repo) => repo.reopenUnknownHistory(
+                                      subject.id,
+                                      cutoff,
+                                      DateTime.now(),
+                                    ),
+                                  ) &&
+                                  mounted) {
+                                setState(() {
+                                  _totals = false;
+                                  _selected.clear();
+                                  _day = null;
+                                  _calendar = true;
+                                  _month = firstMonth;
+                                  _filter = 'all';
+                                });
+                              }
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                TextButton.icon(
+                  onPressed: () => setState(() {
+                    _totals = !_totals;
+                    _selected.clear();
+                    _selecting = false;
+                  }),
+                  icon: Icon(
+                    _totals ? Icons.expand_less : Icons.calculate_outlined,
+                  ),
+                  label: Text(
+                    _totals ? 'Hide earlier totals' : 'Enter earlier totals',
+                  ),
+                ),
+                if (_totals)
+                  EarlierTotalsPanel(
+                    key: ValueKey(
+                      '${subject.id}/$cutoff/${pref?.priorPresent}/${pref?.priorAbsent}/${pref?.historyKnown}',
+                    ),
+                    data: data,
+                    subject: subject,
+                    now: now,
+                  ),
+              ],
               DropdownButton<String>(
                 value: _filter,
                 isExpanded: true,
@@ -1506,7 +1642,7 @@ class SetupScreen extends ConsumerWidget {
   const SetupScreen({super.key});
   Future<void> _newTerm(BuildContext context, WidgetRef ref) async {
     final now = DateTime.now();
-    final values = await askFields(
+    await askFields(
       context,
       'New semester',
       [
@@ -1521,17 +1657,13 @@ class SetupScreen extends ConsumerWidget {
       ],
       note:
           'Previous semesters are preserved. You can switch back at any time.',
-    );
-    if (values == null || !context.mounted) {
-      return;
-    }
-    await mutate(
-      context,
-      ref,
-      (repo) => repo.createSemester(
-        values['title']!,
-        values['start']!,
-        values['end']!,
+      submit: saveFields(
+        context,
+        (repo, values) => repo.createSemester(
+          values['title']!,
+          values['start']!,
+          values['end']!,
+        ),
       ),
     );
   }
@@ -1681,72 +1813,47 @@ class SetupScreen extends ConsumerWidget {
         );
       }
     } else {
+      String? cutoff;
+      final today = dayKey(DateTime.now());
+      if (today.compareTo(input.start) > 0) {
+        final values = await askFields(
+          context,
+          'Start tracking',
+          [
+            FieldSpec(
+              'cutoff',
+              'First day to track individually',
+              initial: today.compareTo(input.end) > 0 ? input.end : today,
+              kind: 'date',
+            ),
+          ],
+          note:
+              'Choose the semester start to review every past lecture, or a later date to enter earlier totals. Earlier attendance remains unknown until entered.',
+          button: 'Continue',
+          submit: (values) async {
+            final day = values['cutoff']!;
+            if (day.compareTo(input.start) < 0 ||
+                day.compareTo(input.end) > 0 ||
+                day.compareTo(today) > 0) {
+              throw const FormatException(
+                'Choose a date inside the semester, no later than today.',
+              );
+            }
+          },
+        );
+        if (values == null || !context.mounted) {
+          return;
+        }
+        cutoff = values['cutoff'];
+      }
       final saved = await mutate(
         context,
         ref,
-        (repo) => repo.importTimetable(input),
+        (repo) => repo.importTimetable(input, trackingStart: cutoff),
       );
       if (saved && context.mounted) {
         context.go('/');
       }
-    }
-  }
-
-  Future<void> _import(
-    BuildContext context,
-    WidgetRef ref, {
-    required bool online,
-  }) async {
-    final values = await askFields(
-      context,
-      online ? 'Download timetable' : 'Import timetable JSON',
-      [
-        FieldSpec(
-          'input',
-          online ? 'Public HTTPS URL' : 'Paste JSON',
-          lines: online ? 1 : 8,
-          hint: online ? 'https://…/sem6.json' : '{"version": 1, …}',
-        ),
-      ],
-      note:
-          'Only use timetable data you trust. Review all courses before saving.',
-      button: 'Preview',
-    );
-    if (values == null || !context.mounted) {
-      return;
-    }
-    TimetableImport? input;
-    final navigator = Navigator.of(context, rootNavigator: true);
-    final progress = DialogRoute<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const PopScope(
-        canPop: false,
-        child: Center(child: CircularProgressIndicator()),
-      ),
-    );
-    if (online) {
-      navigator.push(progress);
-    }
-    try {
-      final raw = online
-          ? await downloadTimetable(values['input']!)
-          : values['input']!;
-      input = TimetableImport.parse(raw);
-    } catch (error) {
-      if (context.mounted) {
-        showAttendanceFeedback(
-          ScaffoldMessenger.of(context),
-          error is FormatException ? error.message : 'Import failed: $error',
-        );
-      }
-    } finally {
-      if (online && navigator.mounted && progress.isActive) {
-        navigator.removeRoute(progress);
-      }
-    }
-    if (input != null && context.mounted) {
-      await _previewAndSave(context, ref, input);
     }
   }
 
@@ -1775,70 +1882,6 @@ class SetupScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _importTable(BuildContext context, WidgetRef ref) async {
-    final now = DateTime.now();
-    final values = await askFields(
-      context,
-      'Paste timetable rows',
-      [
-        const FieldSpec('title', 'Semester name', hint: 'Mining · Semester 6'),
-        FieldSpec(
-          'start',
-          'First teaching day',
-          initial: dayKey(now),
-          kind: 'date',
-        ),
-        FieldSpec(
-          'end',
-          'Last teaching day',
-          initial: dayKey(now.add(const Duration(days: 120))),
-          kind: 'date',
-        ),
-        const FieldSpec(
-          'subjects',
-          'Subjects: code | name | threshold (optional)',
-          lines: 5,
-          hint: 'DEMO101 | Example course | 75',
-        ),
-        const FieldSpec(
-          'slots',
-          'Classes: code | day | start | end | room',
-          lines: 6,
-          optional: true,
-          hint: 'DEMO101 | Mon | 09:00 | 10:00 | Room 1',
-        ),
-        const FieldSpec(
-          'holidays',
-          'Holidays: date | name',
-          lines: 3,
-          optional: true,
-          hint: '2027-01-26 | Republic Day',
-        ),
-      ],
-      note:
-          'Paste spreadsheet cells separated by tabs, or use | as shown. One record per line, no headings. Use 24-hour times and only your own elective/lab sections.',
-      button: 'Preview',
-    );
-    if (values == null || !context.mounted) {
-      return;
-    }
-    try {
-      final input = parseTabularTimetable(
-        title: values['title']!,
-        start: values['start']!,
-        end: values['end']!,
-        subjects: values['subjects']!,
-        slots: values['slots']!,
-        holidays: values['holidays']!,
-      );
-      await _previewAndSave(context, ref, input);
-    } on FormatException catch (error) {
-      if (context.mounted) {
-        showAttendanceFeedback(ScaffoldMessenger.of(context), error.message);
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
     appBar: AppBar(title: const Text('Semester & subjects')),
@@ -1860,7 +1903,7 @@ class SetupScreen extends ConsumerWidget {
               ),
               TextButton.icon(
                 onPressed: () async {
-                  final values = await askFields(
+                  await askFields(
                     context,
                     'Semester end date',
                     [
@@ -1872,19 +1915,16 @@ class SetupScreen extends ConsumerWidget {
                       ),
                     ],
                     note:
-                        'Existing attendance is protected. Future unmarked schedule changes will recalculate the estimate.',
-                  );
-                  if (values != null && context.mounted) {
-                    await mutate(
+                        'Existing attendance is protected. Retire future patterns first if needed.',
+                    submit: saveFields(
                       context,
-                      ref,
-                      (repo) => repo.changeSemesterEnd(
+                      (repo, values) => repo.changeSemesterEnd(
                         term,
                         values['end']!,
                         DateTime.now(),
                       ),
-                    );
-                  }
+                    ),
+                  );
                 },
                 icon: const Icon(Icons.edit_calendar),
                 label: const Text('Edit teaching end date'),
@@ -1917,35 +1957,12 @@ class SetupScreen extends ConsumerWidget {
             OutlinedButton.icon(
               onPressed: () => _importFile(context, ref),
               icon: const Icon(Icons.file_open),
-              label: const Text('Import timetable file'),
+              label: const Text('Import JSON file'),
             ),
             OutlinedButton.icon(
               onPressed: () => _newTerm(context, ref),
               icon: const Icon(Icons.add),
               label: const Text('Create semester manually'),
-            ),
-            Card(
-              child: ExpansionTile(
-                title: const Text('More import options'),
-                leading: const Icon(Icons.more_horiz),
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.table_chart_outlined),
-                    title: const Text('Paste timetable rows'),
-                    onTap: () => _importTable(context, ref),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.data_object),
-                    title: const Text('Paste timetable JSON'),
-                    onTap: () => _import(context, ref, online: false),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.download_outlined),
-                    title: const Text('Download timetable from URL'),
-                    onTap: () => _import(context, ref, online: true),
-                  ),
-                ],
-              ),
             ),
             if (data.terms.any((t) => !t.active)) ...[
               _section(context, 'Previous semesters'),
@@ -1956,7 +1973,25 @@ class SetupScreen extends ConsumerWidget {
                     subtitle: Text(
                       '${previous.startDay} to ${previous.endDay}',
                     ),
-                    trailing: const Icon(Icons.swap_horiz),
+                    trailing: IconButton(
+                      tooltip: 'Delete semester',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () async {
+                        if (await confirm(
+                              context,
+                              'Delete ${previous.title}?',
+                              'All subjects, timetable and attendance in this semester will be permanently deleted. Export a backup first.',
+                              action: 'Delete permanently',
+                            ) &&
+                            context.mounted) {
+                          await mutate(
+                            context,
+                            ref,
+                            (repo) => repo.deleteSemester(previous.id),
+                          );
+                        }
+                      },
+                    ),
                     onTap: () async {
                       if (await confirm(
                             context,
@@ -1981,7 +2016,7 @@ class SetupScreen extends ConsumerWidget {
                 subtitle:
                     'Lectures are the default. For optional tutorial/practical tracks, use an independent code such as MN321-T or MN321-P.',
               ),
-              for (final subject in data.subjects)
+              for (final subject in data.subjects) ...[
                 Card(
                   child: ListTile(
                     title: Text('${subject.code} · ${subject.name}'),
@@ -2011,6 +2046,15 @@ class SetupScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () =>
+                        context.push('/subject/${subject.id}/history'),
+                    child: Text('Earlier attendance · ${subject.code}'),
+                  ),
+                ),
+              ],
               FilledButton.tonalIcon(
                 onPressed: () => subjectForm(context, ref, term),
                 icon: const Icon(Icons.add),
@@ -2051,7 +2095,7 @@ class TimetableScreen extends ConsumerWidget {
     if (subject == null || !context.mounted) {
       return;
     }
-    final values = await askFields(
+    await askFields(
       context,
       'Weekly slot · ${subject.code}',
       [
@@ -2067,38 +2111,36 @@ class TimetableScreen extends ConsumerWidget {
         FieldSpec(
           'effective',
           'Effective from',
-          initial: term.startDay,
+          initial: dayKey(DateTime.now()).compareTo(term.startDay) < 0
+              ? term.startDay
+              : dayKey(DateTime.now()).compareTo(term.endDay) > 0
+              ? term.endDay
+              : dayKey(DateTime.now()),
           kind: 'date',
         ),
       ],
       note:
-          'Past occurrences from the effective date are generated as unmarked. For a schedule change, use the actual effective date.',
-    );
-    if (values == null || !context.mounted) {
-      return;
-    }
-    if (!await confirmConflict(
+          'Effective date defaults to today. If this course was already running, enter earlier attendance from Semester & subjects.',
+      submit: saveFields(context, (repo, values) async {
+        if (!await confirmConflict(
           context,
           data,
           int.parse(values['weekday']!),
           parseTime(values['start']!),
           parseTime(values['end']!),
-        ) ||
-        !context.mounted) {
-      return;
-    }
-    await mutate(
-      context,
-      ref,
-      (repo) => repo.addSlot(
-        term,
-        subject.id,
-        int.parse(values['weekday']!),
-        parseTime(values['start']!),
-        parseTime(values['end']!),
-        values['room']!,
-        values['effective']!,
-      ),
+        )) {
+          throw const FormatException('Review the conflicting weekly times.');
+        }
+        await repo.addSlot(
+          term,
+          subject.id,
+          int.parse(values['weekday']!),
+          parseTime(values['start']!),
+          parseTime(values['end']!),
+          values['room']!,
+          values['effective']!,
+        );
+      }),
     );
   }
 
@@ -2113,7 +2155,7 @@ class TimetableScreen extends ConsumerWidget {
         : today.compareTo(term.endDay) > 0
         ? term.endDay
         : today;
-    final values = await askFields(
+    await askFields(
       context,
       'Add holiday',
       [
@@ -2122,14 +2164,80 @@ class TimetableScreen extends ConsumerWidget {
       ],
       note:
           'Unmarked timetable lectures on this day are removed. Marked records and extra lectures are preserved.',
+      submit: saveFields(
+        context,
+        (repo, values) =>
+            repo.addHoliday(term, values['day']!, values['label']!),
+      ),
     );
-    if (values == null || !context.mounted) {
-      return;
-    }
-    await mutate(
+  }
+
+  Future<void> _editSlot(
+    BuildContext context,
+    SemesterSnapshot data,
+    TermRow term,
+    SlotRow slot,
+  ) async {
+    final tomorrow = dayKey(addDay(DateTime.now()));
+    final initial = tomorrow.compareTo(slot.effectiveDay) < 0
+        ? slot.effectiveDay
+        : tomorrow.compareTo(term.startDay) < 0
+        ? term.startDay
+        : tomorrow;
+    await askFields(
       context,
-      ref,
-      (repo) => repo.addHoliday(term, values['day']!, values['label']!),
+      'Edit weekly class',
+      [
+        FieldSpec(
+          'weekday',
+          'Day of week',
+          initial: '${slot.weekday}',
+          kind: 'weekday',
+        ),
+        FieldSpec(
+          'start',
+          'Start time',
+          initial: timeLabel(slot.startMinute),
+          kind: 'time',
+        ),
+        FieldSpec(
+          'end',
+          'End time',
+          initial: timeLabel(slot.endMinute),
+          kind: 'time',
+        ),
+        FieldSpec('room', 'Room', initial: slot.room, optional: true),
+        FieldSpec(
+          'effective',
+          'Effective from',
+          initial: initial,
+          kind: 'date',
+        ),
+      ],
+      note:
+          'Started lectures are preserved. Use the actual effective date for the new pattern.',
+      submit: saveFields(context, (repo, values) async {
+        if (!await confirmConflict(
+          context,
+          data,
+          int.parse(values['weekday']!),
+          parseTime(values['start']!),
+          parseTime(values['end']!),
+          exclude: slot.id,
+        )) {
+          throw const FormatException('Review the conflicting weekly times.');
+        }
+        await repo.editSlot(
+          term,
+          slot,
+          int.parse(values['weekday']!),
+          parseTime(values['start']!),
+          parseTime(values['end']!),
+          values['room']!,
+          DateTime.now(),
+          effectiveDay: values['effective']!,
+        );
+      }),
     );
   }
 
@@ -2165,128 +2273,94 @@ class TimetableScreen extends ConsumerWidget {
                 subjectId == null ? term.title : matches.first.name,
                 style: Theme.of(context).textTheme.titleLarge,
               ),
-              _section(
-                context,
-                'Weekly schedule',
-                subtitle: 'Tap a class to edit its day or time.',
+              WeeklyTimetable(
+                key: ValueKey('week-${term.id}-$subjectId'),
+                data: data,
+                now: ref.watch(clockProvider).asData?.value ?? DateTime.now(),
+                subjectId: subjectId,
+                onEdit: (slot) => _editSlot(context, data, term, slot),
               ),
-              if (slots.isEmpty) const Text('No weekly classes yet.'),
-              for (var day = 1; day <= 7; day++)
-                if (slots.any((s) => s.weekday == day)) ...[
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12, bottom: 4),
-                    child: Text(
-                      weekdays[day - 1],
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                  for (final slot in slots.where((s) => s.weekday == day))
-                    Card(
-                      child: ListTile(
-                        title: Text(
-                          data.subjects
-                              .firstWhere((s) => s.id == slot.subjectId)
-                              .name,
-                        ),
-                        subtitle: Text(
-                          '${data.subjects.firstWhere((s) => s.id == slot.subjectId).code} · ${timeLabel(slot.startMinute)}–${timeLabel(slot.endMinute)}${slot.room.isEmpty ? '' : ' · ${slot.room}'}',
-                        ),
-                        onTap: () async {
-                          final values = await askFields(
-                            context,
-                            'Edit weekly class',
-                            [
-                              FieldSpec(
-                                'weekday',
-                                'Day of week',
-                                initial: '${slot.weekday}',
-                                kind: 'weekday',
-                              ),
-                              FieldSpec(
-                                'start',
-                                'Start time',
-                                initial: timeLabel(slot.startMinute),
-                                kind: 'time',
-                              ),
-                              FieldSpec(
-                                'end',
-                                'End time',
-                                initial: timeLabel(slot.endMinute),
-                                kind: 'time',
-                              ),
-                              FieldSpec(
-                                'room',
-                                'Room',
-                                initial: slot.room,
-                                optional: true,
-                              ),
-                              FieldSpec(
-                                'effective',
-                                'Effective from',
-                                initial:
-                                    dayKey(
-                                          addDay(DateTime.now()),
-                                        ).compareTo(term.startDay) <
-                                        0
-                                    ? term.startDay
-                                    : dayKey(addDay(DateTime.now())),
-                                kind: 'date',
-                              ),
-                            ],
-                            note:
-                                'Started lectures are preserved. Reset any marked upcoming classes before moving them.',
-                          );
-                          if (values != null && context.mounted) {
-                            if (!await confirmConflict(
-                                  context,
-                                  data,
-                                  int.parse(values['weekday']!),
-                                  parseTime(values['start']!),
-                                  parseTime(values['end']!),
-                                  exclude: slot.id,
-                                ) ||
-                                !context.mounted) {
-                              return;
-                            }
-                            await mutate(
-                              context,
-                              ref,
-                              (repo) => repo.editSlot(
-                                term,
-                                slot,
-                                int.parse(values['weekday']!),
-                                parseTime(values['start']!),
-                                parseTime(values['end']!),
-                                values['room']!,
-                                DateTime.now(),
-                                effectiveDay: values['effective']!,
-                              ),
-                            );
-                          }
-                        },
-                        trailing: IconButton(
-                          tooltip: 'Retire weekly slot',
-                          icon: const Icon(Icons.delete_outline),
-                          onPressed: () async {
-                            if (await confirm(
-                                  context,
-                                  'Retire weekly slot?',
-                                  'Future unstarted, unmarked occurrences are removed. Past and marked records are kept. Add a replacement slot if the timetable changed.',
-                                  action: 'Retire',
-                                ) &&
-                                context.mounted) {
-                              await mutate(
-                                context,
-                                ref,
-                                (repo) =>
-                                    repo.retireSlot(slot.id, DateTime.now()),
-                              );
-                            }
-                          },
+              const SizedBox(height: 12),
+              ExpansionTile(
+                title: const Text('Manage weekly patterns'),
+                subtitle: Text(
+                  '${slots.length} active patterns · edit or retire',
+                ),
+                children: [
+                  if (slots.isEmpty) const Text('No weekly classes yet.'),
+                  for (var day = 1; day <= 7; day++)
+                    if (slots.any((s) => s.weekday == day)) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12, bottom: 4),
+                        child: Text(
+                          weekdays[day - 1],
+                          style: Theme.of(context).textTheme.titleMedium,
                         ),
                       ),
-                    ),
+                      for (final slot in slots.where((s) => s.weekday == day))
+                        Card(
+                          child: ListTile(
+                            title: Text(
+                              data.subjects
+                                  .firstWhere((s) => s.id == slot.subjectId)
+                                  .name,
+                            ),
+                            subtitle: Text(
+                              '${data.subjects.firstWhere((s) => s.id == slot.subjectId).code} · ${timeLabel(slot.startMinute)}–${timeLabel(slot.endMinute)}${slot.room.isEmpty ? '' : ' · ${slot.room}'}',
+                            ),
+                            onTap: () => _editSlot(context, data, term, slot),
+                            trailing: IconButton(
+                              tooltip: 'Retire weekly slot',
+                              icon: const Icon(Icons.delete_outline),
+                              onPressed: () async {
+                                if (await confirm(
+                                      context,
+                                      'Retire weekly slot?',
+                                      'Future unstarted, unmarked occurrences are removed. Past and marked records are kept. Add a replacement slot if the timetable changed.',
+                                      action: 'Retire',
+                                    ) &&
+                                    context.mounted) {
+                                  await mutate(
+                                    context,
+                                    ref,
+                                    (repo) => repo.retireSlot(
+                                      slot.id,
+                                      DateTime.now(),
+                                    ),
+                                  );
+                                }
+                              },
+                            ),
+                          ),
+                        ),
+                    ],
                 ],
+              ),
+              if (data.patterns.any(
+                (s) =>
+                    !s.active &&
+                    (subjectId == null || s.subjectId == subjectId),
+              ))
+                ExpansionTile(
+                  title: const Text('Earlier timetable patterns'),
+                  children: [
+                    for (final old in data.patterns.where(
+                      (s) =>
+                          !s.active &&
+                          (subjectId == null || s.subjectId == subjectId),
+                    ))
+                      ListTile(
+                        title: Text(
+                          '${data.subjects.firstWhere((s) => s.id == old.subjectId).code} · ${weekdays[old.weekday - 1]} ${timeLabel(old.startMinute)}–${timeLabel(old.endMinute)}',
+                        ),
+                        subtitle: Text(
+                          old.untilDay == null
+                              ? 'Legacy retired pattern; exact retirement date unavailable'
+                              : '${old.effectiveDay} to before ${old.untilDay}',
+                        ),
+                      ),
+                  ],
+                ),
               FilledButton.icon(
                 onPressed: data.subjects.isEmpty
                     ? null
@@ -2316,117 +2390,133 @@ class TimetableScreen extends ConsumerWidget {
                   child: const Text('Add subjects first'),
                 ),
               if (subjectId == null) ...[
-                _section(context, 'Upcoming extra classes'),
-                for (final extra in data.lectures.where(
-                  (l) =>
-                      l.slotId == null &&
-                      !hasStarted(l.day, l.startMinute, DateTime.now()),
-                ))
-                  Card(
-                    child: ListTile(
-                      title: Text(
-                        data.subjects
-                            .firstWhere((s) => s.id == extra.subjectId)
-                            .name,
+                ExpansionTile(
+                  title: const Text('Upcoming extra classes'),
+                  children: [
+                    if (!data.lectures.any(
+                      (l) =>
+                          l.slotId == null &&
+                          !hasStarted(l.day, l.startMinute, DateTime.now()),
+                    ))
+                      const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: Text('No upcoming extra classes.'),
                       ),
-                      subtitle: Text(
-                        '${extra.day} · ${timeLabel(extra.startMinute)}–${timeLabel(extra.endMinute)}',
+                    for (final extra in data.lectures.where(
+                      (l) =>
+                          l.slotId == null &&
+                          !hasStarted(l.day, l.startMinute, DateTime.now()),
+                    ))
+                      Card(
+                        child: ListTile(
+                          title: Text(
+                            data.subjects
+                                .firstWhere((s) => s.id == extra.subjectId)
+                                .name,
+                          ),
+                          subtitle: Text(
+                            '${extra.day} · ${timeLabel(extra.startMinute)}–${timeLabel(extra.endMinute)}',
+                          ),
+                          trailing: IconButton(
+                            tooltip: 'Delete upcoming extra',
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () async {
+                              if (await confirm(
+                                    context,
+                                    'Delete extra class?',
+                                    'This removes the extra lecture from the forecast.',
+                                    action: 'Delete',
+                                  ) &&
+                                  context.mounted) {
+                                await mutate(
+                                  context,
+                                  ref,
+                                  (repo) => repo.deleteExtra(extra.id),
+                                );
+                              }
+                            },
+                          ),
+                        ),
                       ),
-                      trailing: IconButton(
-                        tooltip: 'Delete upcoming extra',
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () async {
-                          if (await confirm(
-                                context,
-                                'Delete extra class?',
-                                'This removes the extra lecture from the forecast.',
-                                action: 'Delete',
-                              ) &&
-                              context.mounted) {
-                            await mutate(
-                              context,
-                              ref,
-                              (repo) => repo.deleteExtra(extra.id),
-                            );
-                          }
-                        },
+                  ],
+                ),
+                ExpansionTile(
+                  title: const Text('Holidays & special days'),
+                  subtitle: Text('${data.holidays.length} dates'),
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: Text(
+                        'Holiday dates suppress recurring lectures, not manually added extra lectures.',
                       ),
                     ),
-                  ),
-                _section(
-                  context,
-                  'Holidays',
-                  subtitle:
-                      'Holiday dates suppress recurring lectures, not manually added extra lectures.',
-                ),
-                for (final holiday in data.holidays)
-                  Card(
-                    child: ListTile(
-                      title: Text(holiday.label),
-                      subtitle: Text(holiday.day),
-                      trailing: IconButton(
-                        tooltip: 'Remove holiday',
-                        icon: const Icon(Icons.close),
-                        onPressed: () async {
-                          if (await confirm(
-                                context,
-                                'Remove holiday?',
-                                'Unmarked weekly classes may be generated again.',
-                                action: 'Remove',
-                              ) &&
-                              context.mounted) {
-                            await mutate(
-                              context,
-                              ref,
-                              (repo) => repo.removeHoliday(holiday.id),
-                            );
-                          }
-                        },
+                    for (final holiday in data.holidays)
+                      Card(
+                        child: ListTile(
+                          title: Text(holiday.label),
+                          subtitle: Text(holiday.day),
+                          trailing: IconButton(
+                            tooltip: 'Remove holiday',
+                            icon: const Icon(Icons.close),
+                            onPressed: () async {
+                              if (await confirm(
+                                    context,
+                                    'Remove holiday?',
+                                    'Unmarked weekly classes may be generated again.',
+                                    action: 'Remove',
+                                  ) &&
+                                  context.mounted) {
+                                await mutate(
+                                  context,
+                                  ref,
+                                  (repo) => repo.removeHoliday(holiday.id),
+                                );
+                              }
+                            },
+                          ),
+                        ),
                       ),
+                    OutlinedButton.icon(
+                      onPressed: () => _holiday(context, ref, term),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Add holiday'),
                     ),
-                  ),
-                OutlinedButton.icon(
-                  onPressed: () => _holiday(context, ref, term),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Add holiday'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final values = await askFields(
-                      context,
-                      'Special working day',
-                      [
-                        FieldSpec(
-                          'day',
-                          'Date',
-                          initial: dayKey(addDay(DateTime.now())),
-                          kind: 'date',
-                        ),
-                        const FieldSpec(
-                          'weekday',
-                          'Follow timetable for',
-                          initial: '1',
-                          kind: 'weekday',
-                        ),
-                      ],
-                      note:
-                          'Replaces recurring classes on one future date with explicit extra classes. To undo, delete those extras and remove the special-day holiday.',
-                    );
-                    if (values != null && context.mounted) {
-                      await mutate(
-                        context,
-                        ref,
-                        (repo) => repo.specialDay(
-                          term,
-                          values['day']!,
-                          int.parse(values['weekday']!),
-                          DateTime.now(),
-                        ),
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.event_repeat),
-                  label: const Text('Special working day'),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        await askFields(
+                          context,
+                          'Special working day',
+                          [
+                            FieldSpec(
+                              'day',
+                              'Date',
+                              initial: dayKey(addDay(DateTime.now())),
+                              kind: 'date',
+                            ),
+                            const FieldSpec(
+                              'weekday',
+                              'Follow timetable for',
+                              initial: '1',
+                              kind: 'weekday',
+                            ),
+                          ],
+                          note:
+                              'Replaces recurring classes on one future date with explicit extra classes. To undo, delete those extras and remove the special-day holiday.',
+                          submit: saveFields(
+                            context,
+                            (repo, values) => repo.specialDay(
+                              term,
+                              values['day']!,
+                              int.parse(values['weekday']!),
+                              DateTime.now(),
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.event_repeat),
+                      label: const Text('Special working day'),
+                    ),
+                  ],
                 ),
               ],
             ],

@@ -77,6 +77,33 @@ class AttendXReminder : BroadcastReceiver() {
             manager.notify("attendx-test", 8205, builder.build())
             return true
         }
+        // Restore wall-clock lecture times after a clock/time-zone change.
+        // Do not preserve potentially stale bunk advice across such changes.
+        fun rebase(c: Context) {
+            val rebuilt = JSONArray()
+            for (event in rows(c)) {
+                if (event.optString("kind") !in listOf("pre", "daily")) continue
+                try {
+                    val pieces = event.getString("day").split("-").map { it.toInt() }
+                    val minute = event.getInt("minute")
+                    val local = java.util.Calendar.getInstance().apply {
+                        clear(); set(pieces[0], pieces[1] - 1, pieces[2], minute / 60, minute % 60)
+                    }
+                    val at = local.timeInMillis
+                    if (event.optString("kind") == "pre") {
+                        event.put("at", at - lead(c) * 60_000L).put("expires", at)
+                        event.put("body", "Upcoming class. Open AttendX for current time and attendance advice.")
+                    } else {
+                        local.add(java.util.Calendar.DAY_OF_MONTH, 1)
+                        local.set(java.util.Calendar.HOUR_OF_DAY, 0); local.set(java.util.Calendar.MINUTE, 0)
+                        event.put("at", at).put("expires", local.timeInMillis)
+                    }
+                    rebuilt.put(event)
+                } catch (_: Exception) { /* Legacy queue without wall-clock fields must be refreshed in app. */ }
+            }
+            prefs(c).edit().putString("plan", rebuilt.toString()).apply()
+            schedule(c)
+        }
         fun schedule(c: Context) {
             val manager = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             val pi = alarm(c)
@@ -91,9 +118,8 @@ class AttendXReminder : BroadcastReceiver() {
     }
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_TIME_CHANGED || intent.action == Intent.ACTION_TIMEZONE_CHANGED) {
-            // Wall-clock schedule may now be invalid. Reopening the app rebuilds it.
             (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancelAll()
-            prefs(context).edit().remove("plan").apply(); schedule(context); return
+            rebase(context); return
         }
         if (intent.action != ACTION) { schedule(context); return }
         if (mask(context) == 0) return

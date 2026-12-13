@@ -36,7 +36,9 @@ class TimetableImport {
     if (input.length > 500000) {
       throw const FormatException('JSON is too large.');
     }
-    final data = jsonDecode(input);
+    final data = jsonDecode(
+      input.startsWith('\uFEFF') ? input.substring(1) : input,
+    );
     if (data is! Map<String, dynamic> || data['version'] != 1) {
       throw const FormatException(
         'Expected a version 1 timetable JSON object.',
@@ -54,7 +56,10 @@ class TimetableImport {
     }
 
     int integer(Map<String, dynamic> row, String key, {int? fallback}) {
-      final value = row[key] ?? fallback;
+      final raw = row[key] ?? fallback;
+      final value = key == 'threshold' && raw is String
+          ? int.tryParse(raw.trim().replaceFirst(RegExp(r'%$'), '').trim())
+          : raw;
       if (value is! int) {
         throw FormatException('Expected integer $key.');
       }
@@ -85,9 +90,12 @@ class TimetableImport {
     for (final row in subjectRows) {
       final code = text(row, 'code').toUpperCase();
       final threshold = integer(row, 'threshold', fallback: 75);
-      if (!codes.add(code) || threshold < 1 || threshold > 100) {
-        throw const FormatException(
-          'Duplicate subject code or invalid threshold.',
+      if (!codes.add(code)) {
+        throw FormatException('Duplicate subject code: $code.');
+      }
+      if (threshold < 1 || threshold > 100) {
+        throw FormatException(
+          'Invalid attendance threshold for $code (1–100).',
         );
       }
       subjects.add(ImportSubject(code, text(row, 'name'), threshold));
@@ -110,8 +118,8 @@ class TimetableImport {
         (s) =>
             s.code == code &&
             s.weekday == weekday &&
-            s.start == from &&
-            s.end == to,
+            s.start < to &&
+            from < s.end,
       )) {
         throw const FormatException('Duplicate timetable slot.');
       }
