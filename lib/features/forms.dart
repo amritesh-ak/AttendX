@@ -5,6 +5,7 @@ import '../core/database.dart';
 import '../core/providers.dart';
 import '../core/repository.dart';
 import 'feedback.dart';
+import 'weekly_timetable.dart' show conflictingCourses;
 
 class FieldSpec {
   const FieldSpec(
@@ -514,18 +515,55 @@ Future<void> extraForm(
     ],
     note:
         'Use for extra classes or a lecture not covered by the weekly timetable.',
-    submit: saveFields(
-      context,
-      (repo, data) => repo.addExtra(
+    submit: saveFields(context, (repo, data) async {
+      final now = DateTime.now();
+      final date = parseDay(data['day']!);
+      final start = parseTime(data['start']!);
+      final end = parseTime(data['end']!);
+      validateSlot(1, start, end);
+      final snapshot = await repo.load(now);
+      if (snapshot.term?.id != term.id) {
+        throw const FormatException('Semester changed. Reopen the form.');
+      }
+      final clashes = conflictingCourses(
+        snapshot,
+        subject.id,
+        date,
+        start,
+        end,
+      );
+      if (clashes.isNotEmpty) {
+        if (!context.mounted) {
+          throw const FormatException('Form is no longer active.');
+        }
+        final descriptions = clashes
+            .map(
+              (e) =>
+                  '${e.subject.code}: ${timeLabel(e.start)}–${timeLabel(e.end)}',
+            )
+            .join('\n');
+        final accepted = await confirm(
+          context,
+          'Overlapping courses',
+          'This extra lecture overlaps:\n$descriptions\n\nAdd it anyway?',
+          action: 'Add anyway',
+        );
+        if (!accepted || !context.mounted) {
+          throw const FormatException(
+            'Extra lecture not saved. Adjust the time or confirm the clash.',
+          );
+        }
+      }
+      await repo.addExtra(
         term,
         subject.id,
         data['day']!,
-        parseTime(data['start']!),
-        parseTime(data['end']!),
+        start,
+        end,
         data['room']!,
         status: data['status']!.toLowerCase(),
         now: DateTime.now(),
-      ),
-    ),
+      );
+    }),
   );
 }

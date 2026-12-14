@@ -13,10 +13,12 @@ class CampusCatalogScreen extends StatefulWidget {
     this.download = downloadTimetable,
     this.readCache = AttendXPlatform.readCatalogCache,
     this.writeCache = AttendXPlatform.writeCatalogCache,
+    this.readCacheTime,
   });
   final Future<String> Function(String) download;
   final Future<String?> Function(String) readCache;
   final Future<void> Function(String, String) writeCache;
+  final Future<int?> Function(String)? readCacheTime;
 
   @override
   State<CampusCatalogScreen> createState() => _CampusCatalogScreenState();
@@ -32,6 +34,7 @@ class _CampusCatalogScreenState extends State<CampusCatalogScreen> {
   bool _cached = false;
   DownloadCancellation? _request;
   DateTime? _lastOnline;
+  DateTime? _cachedAt;
 
   @override
   void dispose() {
@@ -72,8 +75,28 @@ class _CampusCatalogScreenState extends State<CampusCatalogScreen> {
         rethrow;
       }
       final value = parse(saved);
+      DateTime? cachedAt;
+      final readTime =
+          widget.readCacheTime ??
+          (identical(widget.readCache, AttendXPlatform.readCatalogCache)
+              ? AttendXPlatform.catalogCacheTime
+              : null);
+      if (readTime != null) {
+        try {
+          final stamp = await readTime(url).timeout(const Duration(seconds: 2));
+          if (stamp != null && stamp > 0) {
+            cachedAt = DateTime.fromMillisecondsSinceEpoch(stamp);
+          }
+        } catch (_) {
+          /* Old native build or unavailable metadata. */
+        }
+      }
+      request.check();
       if (mounted) {
-        setState(() => _cached = true);
+        setState(() {
+          _cached = true;
+          _cachedAt = cachedAt;
+        });
       }
       return value;
     } finally {
@@ -95,6 +118,8 @@ class _CampusCatalogScreenState extends State<CampusCatalogScreen> {
       _error = null;
       _entries = null;
       _cached = false;
+      _cachedAt = null;
+      _lastOnline = null;
       _department = null;
       _year = null;
       _selected = null;
@@ -280,6 +305,10 @@ class _CampusCatalogScreenState extends State<CampusCatalogScreen> {
               const SizedBox(height: 16),
             ],
             if (_cached) const Text('Offline copy · may be outdated'),
+            if (_cached && _cachedAt != null)
+              Text(
+                'Saved copy: ${_cachedAt!.toLocal().toString().substring(0, 16)}',
+              ),
             if (!_cached && _lastOnline != null)
               Text(
                 'Last online fetch: ${_lastOnline!.toLocal().toString().substring(0, 16)}',

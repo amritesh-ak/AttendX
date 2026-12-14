@@ -39,6 +39,8 @@ class AttendXPlatform {
       channel.invokeMethod<void>('writeSetting', {'key': key, 'value': value});
   static Future<String?> readCatalogCache(String url) =>
       channel.invokeMethod<String>('readCatalogCache', url);
+  static Future<int?> catalogCacheTime(String url) =>
+      channel.invokeMethod<int>('catalogCacheTime', url);
   static Future<void> writeCatalogCache(String url, String value) => channel
       .invokeMethod<void>('writeCatalogCache', {'url': url, 'value': value});
   static Future<bool> testNotification() async =>

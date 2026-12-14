@@ -1,3 +1,11 @@
+# V1.6.1 - final release candidate
+
+- Independent timetable scroll and expansion state; stable calendar selection.
+- Specific update-channel errors and strict manifest validation.
+- Cross-subject extra-lecture warnings and persistent offline catalog timestamp.
+- Automated release, update verification and publication tooling.
+- No database schema or attendance formula changes. Signed release and physical QA remain required.
+
 # V1.6.0 — Production-readiness candidate
 
 - Date-versioned timetable history, subject dates, safe semester deletion and mid-semester tracking.

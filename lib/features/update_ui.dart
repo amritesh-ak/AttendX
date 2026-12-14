@@ -117,12 +117,9 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
       if (result.available) {
         await showAppUpdate(context, result);
       }
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
-        setState(
-          () =>
-              _message = 'Could not check for updates. Try again when online.',
-        );
+        setState(() => _message = appUpdateErrorMessage(error));
       }
     } finally {
       if (mounted) {

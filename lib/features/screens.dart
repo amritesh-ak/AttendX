@@ -2266,7 +2266,9 @@ class TimetableScreen extends ConsumerWidget {
         return PageStorage(
           bucket: smartPageBucket,
           child: ListView(
-            key: PageStorageKey('timetable-$subjectId'),
+            key: PageStorageKey<String>(
+              'timetable-scroll-v2-${term.id}-$subjectId',
+            ),
             padding: const EdgeInsets.all(16),
             children: [
               Text(
@@ -2282,6 +2284,7 @@ class TimetableScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               ExpansionTile(
+                key: const PageStorageKey<String>('timetable-weekly-patterns'),
                 title: const Text('Manage weekly patterns'),
                 subtitle: Text(
                   '${slots.length} active patterns · edit or retire',
@@ -2342,6 +2345,9 @@ class TimetableScreen extends ConsumerWidget {
                     (subjectId == null || s.subjectId == subjectId),
               ))
                 ExpansionTile(
+                  key: const PageStorageKey<String>(
+                    'timetable-earlier-patterns',
+                  ),
                   title: const Text('Earlier timetable patterns'),
                   children: [
                     for (final old in data.patterns.where(
@@ -2391,6 +2397,9 @@ class TimetableScreen extends ConsumerWidget {
                 ),
               if (subjectId == null) ...[
                 ExpansionTile(
+                  key: const PageStorageKey<String>(
+                    'timetable-upcoming-extras',
+                  ),
                   title: const Text('Upcoming extra classes'),
                   children: [
                     if (!data.lectures.any(
@@ -2441,6 +2450,7 @@ class TimetableScreen extends ConsumerWidget {
                   ],
                 ),
                 ExpansionTile(
+                  key: const PageStorageKey<String>('timetable-holidays'),
                   title: const Text('Holidays & special days'),
                   subtitle: Text('${data.holidays.length} dates'),
                   children: [

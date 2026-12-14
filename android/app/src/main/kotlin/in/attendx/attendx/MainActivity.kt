@@ -77,6 +77,10 @@ class MainActivity : FlutterActivity() {
                             getSharedPreferences("attendx_ui", MODE_PRIVATE).edit().putString("theme", value).apply()
                             result.success(null)
                         }
+                        "catalogCacheTime" -> {
+                            val file = catalogFile(call.arguments as String)
+                            result.success(if (file.isFile && file.length() <= 500_000) file.lastModified() else null)
+                        }
                         "readCatalogCache" -> {
                             val file = catalogFile(call.arguments as String)
                             result.success(if (file.isFile && file.length() <= 500_000) file.readText(Charsets.UTF_8) else null)

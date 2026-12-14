@@ -104,6 +104,23 @@ List<TimetableEntry> timetableForDay(
   return entries;
 }
 
+/// Other courses at the requested time, including future recurring instances.
+List<TimetableEntry> conflictingCourses(
+  SemesterSnapshot data,
+  int subjectId,
+  DateTime date,
+  int start,
+  int end,
+) => timetableForDay(data, date)
+    .where(
+      (entry) =>
+          entry.subject.id != subjectId &&
+          entry.status != 'cancelled' &&
+          entry.start < end &&
+          start < entry.end,
+    )
+    .toList();
+
 class WeeklyTimetable extends StatefulWidget {
   const WeeklyTimetable({
     super.key,
@@ -120,7 +137,11 @@ class WeeklyTimetable extends StatefulWidget {
   State<WeeklyTimetable> createState() => _WeeklyTimetableState();
 }
 
-class _WeeklyTimetableState extends State<WeeklyTimetable> {
+class _WeeklyTimetableState extends State<WeeklyTimetable>
+    with AutomaticKeepAliveClientMixin<WeeklyTimetable> {
+  @override
+  bool get wantKeepAlive => true;
+
   late DateTime _selected = _clamp(widget.now);
   bool _week = false;
   DateTime _clamp(DateTime d) {
@@ -262,6 +283,7 @@ class _WeeklyTimetableState extends State<WeeklyTimetable> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final term = widget.data.term!;
@@ -409,6 +431,9 @@ class _WeeklyTimetableState extends State<WeeklyTimetable> {
           ),
           const SizedBox(height: 8),
           SingleChildScrollView(
+            key: PageStorageKey<String>(
+              'timetable-week-grid-${term.id}-${widget.subjectId}',
+            ),
             scrollDirection: Axis.horizontal,
             child: Table(
               defaultColumnWidth: const FixedColumnWidth(106),

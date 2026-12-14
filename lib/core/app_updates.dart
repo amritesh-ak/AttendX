@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'catalog.dart';
 import 'download.dart';
 import 'platform.dart';
@@ -14,6 +16,9 @@ class AppRelease {
     final value = jsonDecode(stripJsonBom(raw));
     if (value is! Map<String, dynamic> || value['schema'] != 1) {
       throw const FormatException('Invalid app update manifest.');
+    }
+    if (!value.containsKey('release')) {
+      throw const FormatException('Missing release field.');
     }
     final release = value['release'];
     if (release == null) {
@@ -73,6 +78,26 @@ class AppUpdateResult {
   final InstalledApp installed;
   final AppRelease? release;
   bool get available => release != null && release!.build > installed.build;
+}
+
+// Keep release channel errors distinct from device connectivity failures.
+String appUpdateErrorMessage(Object error) {
+  if (error is DownloadHttpException) {
+    if (error.statusCode == 404) {
+      return 'The official update channel has not been published yet (HTTP 404).';
+    }
+    return 'The update server returned HTTP ${error.statusCode}. Try again later.';
+  }
+  if (error is TimeoutException) {
+    return 'The update check timed out. Try again.';
+  }
+  if (error is SocketException || error is HandshakeException) {
+    return 'Could not connect to the update server. Check your connection.';
+  }
+  if (error is FormatException) {
+    return 'The update channel returned invalid data. Please report this issue.';
+  }
+  return 'Could not check for updates. Try again or report this issue.';
 }
 
 AppUpdateResult? lastAppUpdate;

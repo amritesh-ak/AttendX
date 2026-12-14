@@ -2,6 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+class DownloadHttpException extends FormatException {
+  DownloadHttpException(this.statusCode)
+    : super('Download failed (HTTP $statusCode).');
+  final int statusCode;
+}
+
 class DownloadCancelled implements Exception {
   const DownloadCancelled();
   @override
@@ -69,7 +75,7 @@ Future<String> downloadJson(
         continue;
       }
       if (response.statusCode != 200) {
-        throw FormatException('Download failed (HTTP ${response.statusCode}).');
+        throw DownloadHttpException(response.statusCode);
       }
       if (response.contentLength > 500000) {
         throw const FormatException('JSON exceeds 500 KB.');

@@ -8,12 +8,12 @@
 
 AttendX makes daily attendance tracking quick and turns subject-wise attendance records into actionable decisions. It is being developed for students at IIT (BHU), Varanasi, with an emphasis on accurate calculations, minimal input and local data ownership.
 
-**Current milestone:** v1.5.0 development candidate — smarter attendance management and schedule flexibility. Local build, device and official-data verification are still required.
+**Current milestone:** v1.6.1 release candidate — smarter attendance management and schedule flexibility. Local build, device and official-data verification are still required.
 
 ## Features
 
 - **Daily dashboard:** automatically generated classes, one-tap attendance marking, cancellations and extra lectures.
-- **Bulk attendance:** mark remaining classes present for today or resolve previous pending attendance, with confirmation and undo.
+- **Bulk attendance:** mark started classes present for today or resolve previous pending attendance, with confirmation and undo.
 - **Subject-wise insights:** current attendance, effective safe bunks, estimated remaining semester bunks and recovery warnings.
 - **Flexible timetables:** edit weekly class slots and subject-specific attendance requirements; track tutorials and practicals independently when needed.
 - **Semester management:** preserve previous semester records and correct historical attendance.
@@ -31,7 +31,7 @@ For each subject, let `P` be recorded present classes, `A` recorded absent class
 - Effective safe bunks: `max(0, floor(P / r) - (P + A + U))` for a positive threshold, treating unresolved past classes as possible absences.
 - Estimated remaining semester bunks: `max(0, min(F, floor((1 - r) * (P + A + U + F)) - A - U))` under the same conservative treatment of unresolved past classes.
 
-These formulas describe the core planning approach; the implementation handles boundary cases, timing and exact threshold comparisons. Cancelled classes are excluded, and advance-marked future attendance counts only once the class starts. Semester estimates change as classes are cancelled, added or edited; they are not guarantees. AttendX uses a configurable strict threshold (75% by default), not an unverified institute rounding relaxation.
+These formulas describe the core planning approach; the implementation handles boundary cases, timing and exact threshold comparisons. Cancelled classes are excluded; attendance may only be marked after the lecture starts. Semester estimates change as classes are cancelled, added or edited; they are not guarantees. AttendX uses a configurable strict threshold (75% by default), not an unverified institute rounding relaxation.
 
 ## Tech stack
 
@@ -72,7 +72,7 @@ The Gradle wrapper uses a portable distribution URL. On restricted networks, Gra
 
 Import `examples/timetable.qa-dummy.json` through the timetable file or JSON import option. This is fictional QA data, not an official IIT (BHU) timetable. For a new semester, configure a manual timetable or import a verified dataset.
 
-Use **Settings → Semester & subjects → Choose from campus catalog** to download the demo timetable directly from the public `timetable` branch. An optional `ATTENDX_CATALOG_URL` build definition overrides the default for development. Only the fictional dataset is currently available; the upcoming official timetable is pending. See [catalog publishing](catalog/README.md).
+Use Choose from Catalog to fetch the latest published campus timetable from the public `timetable` branch. An optional `ATTENDX_CATALOG_URL` build definition overrides the default for development. The release app hides explicitly labelled QA fixtures; prepare the public data branch before distribution. Official timetable publication is pending. See [catalog publishing](catalog/README.md).
 
 ## Architecture
 
@@ -108,3 +108,7 @@ Official dataset publication, final device QA, owner-managed signing and beta fe
 Attendance records are stored locally. Internet access is used for online timetable imports; attendance tracking itself does not require an account or ongoing internet access. Do not commit attendance backups, credentials, signing keys or machine-specific configuration.
 
 AttendX is an independent student project, not an official IIT (BHU) attendance system. Students should verify attendance against their instructor's official records and applicable academic rules.
+
+## V1.6.1 release candidate
+
+See [release and verification guide](tools/final_release/README.md). Distribution requires a verified signed APK and device checks.
