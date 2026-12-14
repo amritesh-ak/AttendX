@@ -1,12 +1,6 @@
 {
-  "version": 1,
-  "timetables": [
-    {
-      "branch": "Mining Engineering (TEST ONLY)",
-      "semester": 6,
-      "section": "Fictional QA timetable",
-      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/demo/mining-year3.json"
-    }
-  ]
-}
+    "version":  1,
+    "timetables":  [
 
+                   ]
+}
