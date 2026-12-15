@@ -92,7 +92,7 @@ def verify_download(url, report):
     # Do not advertise a missing, corrupt or different remote asset. No credentials.
     # A per-read timeout and bounded total byte count protect against oversized responses.
     import time
-    deadline = time.monotonic() + 180
+    deadline = time.monotonic() + 900
     expected = report['bytes']
     require(0 < expected <= 250_000_000, 'APK exceeds publication size limit.')
     digest = hashlib.sha256()
