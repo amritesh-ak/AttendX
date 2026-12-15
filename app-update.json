@@ -1,1 +1,9 @@
-{"schema":1,"release":null}
+{
+  "schema": 1,
+  "release": {
+    "version": "1.6.3",
+    "build": 19,
+    "url": "https://github.com/amritesh-ak/AttendX/releases/download/v1.6.3/AttendX.apk",
+    "notes": "Historical timetable corrections, improved attendance calendar and reliability improvements."
+  }
+}
