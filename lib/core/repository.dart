@@ -585,6 +585,99 @@ class AttendanceRepository {
     });
   }
 
+  /// Explicit correction of the start date of an otherwise unchanged pattern.
+  /// Earlier aggregate attendance is never expanded into dated attendance.
+  Future<void> extendSlotHistory(
+    TermRow term,
+    SlotRow slot,
+    String startDay,
+    DateTime now,
+  ) => db.transaction(() async {
+    final fresh =
+        await (db.select(db.semesters)
+              ..where((t) => t.id.equals(term.id) & t.active.equals(true)))
+            .getSingleOrNull();
+    if (fresh == null) {
+      throw const FormatException('Switch to the active semester first.');
+    }
+    _within(fresh, startDay);
+    final current =
+        await (db.select(db.timetableSlots)
+              ..where((s) => s.id.equals(slot.id) & s.active.equals(true)))
+            .getSingleOrNull();
+    if (current == null || current != slot) {
+      throw const FormatException(
+        'Weekly pattern changed. Refresh and try again.',
+      );
+    }
+    final subject = await (db.select(
+      db.subjects,
+    )..where((s) => s.id.equals(current.subjectId))).getSingle();
+    if (subject.semesterId != fresh.id ||
+        !subjectApplies(subject, startDay) ||
+        startDay.compareTo(current.effectiveDay) >= 0) {
+      throw const FormatException(
+        'Choose an earlier date within this subject’s teaching period.',
+      );
+    }
+    final others =
+        await (db.select(db.timetableSlots)..where(
+              (s) =>
+                  s.subjectId.equals(subject.id) &
+                  s.id.equals(current.id).not(),
+            ))
+            .get();
+    final records =
+        await (db.select(db.lectureInstances)..where(
+              (l) =>
+                  l.subjectId.equals(subject.id) &
+                  l.day.isBiggerOrEqualValue(startDay) &
+                  l.day.isSmallerThanValue(current.effectiveDay),
+            ))
+            .get();
+    for (
+      var date = parseDay(startDay);
+      dayKey(date).compareTo(current.effectiveDay) < 0;
+      date = addDay(date)
+    ) {
+      final day = dayKey(date);
+      if (date.weekday != current.weekday || !subjectApplies(subject, day)) {
+        continue;
+      }
+      // Even on holidays, reject overlapping patterns: a holiday may later be removed.
+      if (others.any(
+        (s) =>
+            s.weekday == current.weekday &&
+            s.startMinute < current.endMinute &&
+            current.startMinute < s.endMinute &&
+            (slotApplies(s, day) ||
+                (!s.active &&
+                    s.untilDay == null &&
+                    day.compareTo(s.effectiveDay) >= 0)),
+      )) {
+        throw const FormatException(
+          'Earlier timetable overlaps another or unknown historical pattern. Review timetable history first.',
+        );
+      }
+      if (records.any(
+        (r) =>
+            r.day == day &&
+            r.startMinute < current.endMinute &&
+            current.startMinute < r.endMinute &&
+            (r.startMinute != current.startMinute ||
+                r.endMinute != current.endMinute),
+      )) {
+        throw const FormatException(
+          'Earlier timetable overlaps an existing lecture. Review the historical record first.',
+        );
+      }
+    }
+    await (db.update(db.timetableSlots)..where((s) => s.id.equals(current.id)))
+        .write(TimetableSlotsCompanion(effectiveDay: Value(startDay)));
+    await load(now);
+    clearUndo();
+  });
+
   Future<void> retireSlot(int id, DateTime now) => db.transaction(() async {
     clearUndo();
     await load(now);

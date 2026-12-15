@@ -177,17 +177,52 @@ void main() {
     await mount(tester, const SubjectHistoryScreen(id: 1));
     expect(find.text('Calendar'), findsOneWidget);
     expect(find.text('4'), findsOneWidget);
-    await tester.tap(find.text('4'));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Enter earlier totals'), 100);
-    await tester.tap(find.text('Enter earlier totals'));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('Attended'),
-      100,
-      scrollable: find.byType(Scrollable).first,
+    // History QA: lay out and center controls before interacting.
+    Finder historyScroll() => find.descendant(
+      of: find.byType(ListView),
+      matching: find.byWidgetPredicate(
+        (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+      ),
     );
+    Future<void> reveal(Finder target) async {
+      expect(historyScroll(), findsOneWidget);
+      if (target.evaluate().isEmpty) {
+        await tester.scrollUntilVisible(
+          target,
+          120,
+          scrollable: historyScroll(),
+        );
+        await tester.pumpAndSettle();
+      }
+      expect(target, findsOneWidget);
+      await Scrollable.ensureVisible(tester.element(target), alignment: 0.5);
+      await tester.pumpAndSettle();
+      expect(target, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+
+    Future<void> tapVisible(Finder target) async {
+      await reveal(target);
+      expect(target.hitTestable(), findsOneWidget);
+      await tester.tap(target.hitTestable());
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+
+    await tapVisible(find.text('4'));
+    await tapVisible(find.text('Enter earlier totals'));
+    final attended = find.byWidgetPredicate(
+      (w) => w is TextField && w.decoration?.labelText == 'Attended',
+    );
+    await reveal(attended);
+    expect(find.byType(EarlierTotalsPanel), findsOneWidget);
     expect(find.text('Attended'), findsOneWidget);
+    expect(tester.widget<TextField>(attended).controller?.text, '1');
+    final missed = find.byWidgetPredicate(
+      (w) => w is TextField && w.decoration?.labelText == 'Missed',
+    );
+    expect(missed, findsOneWidget);
+    expect(tester.widget<TextField>(missed).controller?.text, '0');
     expect(find.byType(AlertDialog), findsNothing);
     expect(tester.takeException(), isNull);
   });

@@ -1454,10 +1454,28 @@ class _SubjectHistoryScreenState extends ConsumerState<SubjectHistoryScreen> {
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ),
-                if (_day != null && earlierDates.containsKey(_day))
+                if (_day != null && earlierDates.containsKey(_day)) ...[
                   const Text(
-                    'This date belongs to the earlier totals period. The timetable does not establish actual attendance on that date.',
+                    'Earlier schedule only. These dates are not individual attendance records.',
                   ),
+                  for (final entry in timetableForDay(
+                    data,
+                    parseDay(_day!),
+                    subjectId: subject.id,
+                  ).where((e) => e.status == 'earlier schedule'))
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.event_note_outlined),
+                      title: Text(
+                        '${timeLabel(entry.start)}–${timeLabel(entry.end)}',
+                      ),
+                      subtitle: Text(
+                        entry.room.isEmpty
+                            ? 'Attendance not recorded by date'
+                            : '${entry.room} · Attendance not recorded by date',
+                      ),
+                    ),
+                ],
               ],
               if (!widget.initialPending || _calendar) ...[
                 if (pref != null && cutoff.isNotEmpty)
@@ -2111,16 +2129,12 @@ class TimetableScreen extends ConsumerWidget {
         FieldSpec(
           'effective',
           'Effective from',
-          initial: dayKey(DateTime.now()).compareTo(term.startDay) < 0
-              ? term.startDay
-              : dayKey(DateTime.now()).compareTo(term.endDay) > 0
-              ? term.endDay
-              : dayKey(DateTime.now()),
+          initial: subject.teachingStart ?? term.startDay,
           kind: 'date',
         ),
       ],
       note:
-          'Effective date defaults to today. If this course was already running, enter earlier attendance from Semester & subjects.',
+          'Defaults to the subject or semester start. If the class began later, choose its actual first effective date. Earlier classes not covered by totals will need attendance review.',
       submit: saveFields(context, (repo, values) async {
         if (!await confirmConflict(
           context,
@@ -2168,6 +2182,39 @@ class TimetableScreen extends ConsumerWidget {
         context,
         (repo, values) =>
             repo.addHoliday(term, values['day']!, values['label']!),
+      ),
+    );
+  }
+
+  Future<void> _extendSlotHistory(
+    BuildContext context,
+    SemesterSnapshot data,
+    TermRow term,
+    SlotRow slot,
+  ) async {
+    final subject = data.subjects.firstWhere((s) => s.id == slot.subjectId);
+    await askFields(
+      context,
+      'Include earlier dates',
+      [
+        FieldSpec(
+          'start',
+          'Actual pattern start',
+          initial: subject.teachingStart ?? term.startDay,
+          kind: 'date',
+        ),
+      ],
+      note:
+          'Only use this if the same weekday and time also applied earlier. Existing attendance and earlier totals are kept. Dates covered by earlier totals show schedule only; other past classes become unmarked and need review.',
+      button: 'Include dates',
+      submit: saveFields(
+        context,
+        (repo, values) => repo.extendSlotHistory(
+          term,
+          slot,
+          values['start']!,
+          DateTime.now(),
+        ),
       ),
     );
   }
@@ -2309,28 +2356,57 @@ class TimetableScreen extends ConsumerWidget {
                                   .name,
                             ),
                             subtitle: Text(
-                              '${data.subjects.firstWhere((s) => s.id == slot.subjectId).code} · ${timeLabel(slot.startMinute)}–${timeLabel(slot.endMinute)}${slot.room.isEmpty ? '' : ' · ${slot.room}'}',
+                              '${data.subjects.firstWhere((s) => s.id == slot.subjectId).code} · ${timeLabel(slot.startMinute)}–${timeLabel(slot.endMinute)}${slot.room.isEmpty ? '' : ' · ${slot.room}'}\nEffective from ${slot.effectiveDay}',
                             ),
                             onTap: () => _editSlot(context, data, term, slot),
-                            trailing: IconButton(
-                              tooltip: 'Retire weekly slot',
-                              icon: const Icon(Icons.delete_outline),
-                              onPressed: () async {
-                                if (await confirm(
-                                      context,
-                                      'Retire weekly slot?',
-                                      'Future unstarted, unmarked occurrences are removed. Past and marked records are kept. Add a replacement slot if the timetable changed.',
-                                      action: 'Retire',
-                                    ) &&
-                                    context.mounted) {
-                                  await mutate(
+                            trailing: PopupMenuButton<String>(
+                              tooltip: 'Weekly class actions',
+                              itemBuilder: (context) => [
+                                if (slot.effectiveDay.compareTo(
+                                      data.subjects
+                                              .firstWhere(
+                                                (s) => s.id == slot.subjectId,
+                                              )
+                                              .teachingStart ??
+                                          term.startDay,
+                                    ) >
+                                    0)
+                                  const PopupMenuItem(
+                                    value: 'earlier',
+                                    child: Text('Include earlier dates'),
+                                  ),
+                                const PopupMenuItem(
+                                  value: 'retire',
+                                  child: Text('Retire weekly slot'),
+                                ),
+                              ],
+                              onSelected: (action) async {
+                                if (action == 'earlier') {
+                                  await _extendSlotHistory(
                                     context,
-                                    ref,
-                                    (repo) => repo.retireSlot(
-                                      slot.id,
-                                      DateTime.now(),
-                                    ),
+                                    data,
+                                    term,
+                                    slot,
                                   );
+                                  return;
+                                }
+                                if (action == 'retire') {
+                                  if (await confirm(
+                                        context,
+                                        'Retire weekly slot?',
+                                        'Future unstarted, unmarked occurrences are removed. Past and marked records are kept. Add a replacement slot if the timetable changed.',
+                                        action: 'Retire',
+                                      ) &&
+                                      context.mounted) {
+                                    await mutate(
+                                      context,
+                                      ref,
+                                      (repo) => repo.retireSlot(
+                                        slot.id,
+                                        DateTime.now(),
+                                      ),
+                                    );
+                                  }
                                 }
                               },
                             ),

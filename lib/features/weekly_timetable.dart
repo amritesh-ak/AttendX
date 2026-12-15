@@ -174,13 +174,13 @@ class _WeeklyTimetableState extends State<WeeklyTimetable>
     'present' => 'Present',
     'absent' => 'Absent',
     'cancelled' => 'Cancelled',
-    'earlier schedule' => 'Earlier timetable',
+    'earlier schedule' => 'Earlier timetable · attendance unknown',
     'pending' =>
       hasStarted(e.day, e.start, widget.now) ? 'Unmarked' : 'Scheduled',
     _ => 'Scheduled',
   };
   void _open(TimetableEntry e) {
-    if (e.slot?.active == true && !e.extra) {
+    if (e.slot?.active == true && !e.extra && e.status != 'earlier schedule') {
       widget.onEdit(e.slot!);
       return;
     }
@@ -208,7 +208,7 @@ class _WeeklyTimetableState extends State<WeeklyTimetable>
               Text(
                 e.extra
                     ? 'Manage upcoming extras below the timetable.'
-                    : 'This historical pattern is read-only.',
+                    : 'This historical date is read-only. Manage weekly patterns to correct the schedule.',
               ),
             ],
           ),
@@ -495,7 +495,7 @@ class _WeeklyTimetableState extends State<WeeklyTimetable>
             ),
         ] else ...[
           Text(
-            '${local.formatFullDate(_selected)} · ${rows.where((e) => e.status != 'cancelled').length} classes',
+            '${local.formatFullDate(_selected)} · ${rows.where((e) => e.status != 'cancelled').length} ${rows.where((e) => e.status != 'cancelled').length == 1 ? 'class' : 'classes'}',
             style: theme.textTheme.titleMedium,
           ),
           if (holiday != null)
