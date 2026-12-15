@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "semester": "Mining Engineering - Semester 5 Practice (NOT OFFICIAL; simulated dates)",
+  "start": "2026-11-01",
+  "end": "2027-01-31",
+  "subjects": [
+    {
+      "code": "MA-201N",
+      "name": "Numerical Techniques",
+      "threshold": 75
+    },
+    {
+      "code": "MN-321",
+      "name": "Surface Mining",
+      "threshold": 75
+    },
+    {
+      "code": "MN-331",
+      "name": "Ground Control",
+      "threshold": 75
+    },
+    {
+      "code": "MN-333",
+      "name": "Drilling and Blasting of Rocks",
+      "threshold": 75
+    },
+    {
+      "code": "EE-403",
+      "name": "Energy Technologies",
+      "threshold": 75
+    }
+  ],
+  "slots": [
+    {
+      "code": "EE-403",
+      "weekday": 1,
+      "start": "10:00",
+      "end": "11:25",
+      "room": "G10 (Electrical Engineering)"
+    },
+    {
+      "code": "MN-333",
+      "weekday": 1,
+      "start": "11:30",
+      "end": "12:55",
+      "room": "LR4 (Mining)"
+    },
+    {
+      "code": "MA-201N",
+      "weekday": 2,
+      "start": "09:00",
+      "end": "09:55",
+      "room": "LR3 (Mining)"
+    },
+    {
+      "code": "MN-331",
+      "weekday": 2,
+      "start": "10:00",
+      "end": "10:55",
+      "room": "LR3 (Mining)"
+    },
+    {
+      "code": "MN-321",
+      "weekday": 2,
+      "start": "11:00",
+      "end": "11:55",
+      "room": "LR3 (Mining)"
+    },
+    {
+      "code": "MA-201N",
+      "weekday": 3,
+      "start": "09:00",
+      "end": "09:55",
+      "room": "LR3 (Mining)"
+    },
+    {
+      "code": "MN-331",
+      "weekday": 3,
+      "start": "10:00",
+      "end": "10:55",
+      "room": "LR3 (Mining)"
+    },
+    {
+      "code": "MN-321",
+      "weekday": 3,
+      "start": "11:00",
+      "end": "11:55",
+      "room": "LR3 (Mining)"
+    },
+    {
+      "code": "EE-403",
+      "weekday": 4,
+      "start": "10:00",
+      "end": "11:25",
+      "room": "G10 (Electrical Engineering)"
+    },
+    {
+      "code": "MN-333",
+      "weekday": 4,
+      "start": "11:30",
+      "end": "12:55",
+      "room": "LR4 (Mining)"
+    },
+    {
+      "code": "MA-201N",
+      "weekday": 5,
+      "start": "09:00",
+      "end": "09:55",
+      "room": "LR3 (Mining)"
+    },
+    {
+      "code": "MN-331",
+      "weekday": 5,
+      "start": "10:00",
+      "end": "10:55",
+      "room": "LR3 (Mining)"
+    },
+    {
+      "code": "MN-321",
+      "weekday": 5,
+      "start": "11:00",
+      "end": "11:55",
+      "room": "LR3 (Mining)"
+    },
+    {
+      "code": "MA-201N",
+      "weekday": 5,
+      "start": "15:30",
+      "end": "16:25",
+      "room": "LR3 (Mining)"
+    }
+  ],
+  "holidays": []
+}

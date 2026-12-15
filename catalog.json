@@ -1,11 +1,11 @@
 {
-    "version":  1,
-    "timetables":  [
-                       {
-                           "branch":  "AttendX Demo (TEST ONLY)",
-                           "semester":  6,
-                           "section":  "Fictional QA timetable",
-                           "url":  "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/demo/mining-year3.json"
-                       }
-                   ]
+  "version": 1,
+  "timetables": [
+    {
+      "branch": "Mining Engineering (Practice - NOT OFFICIAL)",
+      "semester": 5,
+      "section": "Simulated Nov 2026-Jan 2027 dates",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/practice/mining-sem5.json"
+    }
+  ]
 }
