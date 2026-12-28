@@ -4,11 +4,11 @@
   <p><strong>Know your attendance. Plan your semester.</strong></p>
   <p>An offline-first Android application for subject-wise attendance tracking and reliable bunk planning, built for the college classroom.</p>
   <p>
-    <a href="https://github.com/amritesh-ak/AttendX/releases/tag/v1.6.3"><img src="https://img.shields.io/badge/Download-Android%20APK-16834B?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK" /></a>
+    <a href="https://github.com/amritesh-ak/AttendX/releases/tag/v1.6.4"><img src="https://img.shields.io/badge/Download-Android%20APK-16834B?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK" /></a>
     <a href="https://github.com/amritesh-ak/AttendX/actions/workflows/attendx-ci.yml"><img src="https://github.com/amritesh-ak/AttendX/actions/workflows/attendx-ci.yml/badge.svg?branch=main" alt="AttendX CI status" /></a>
   </p>
   <p>
-    <img src="https://img.shields.io/badge/Release-v1.6.3-16834B" alt="Release v1.6.3" />
+    <img src="https://img.shields.io/badge/Release-v1.6.4-16834B" alt="Release v1.6.4" />
     <img src="https://img.shields.io/badge/Flutter-Dart-02569B?logo=flutter" alt="Flutter and Dart" />
     <img src="https://img.shields.io/badge/SQLite-Drift-003B57?logo=sqlite" alt="SQLite and Drift" />
     <img src="https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white" alt="Android 7 or newer" />
@@ -51,11 +51,12 @@ Actual Android device captures using the practice dataset; sample attendance is 
 
 ## Try it in two minutes
 
-1. Download the signed **[AttendX.apk](https://github.com/amritesh-ak/AttendX/releases/download/v1.6.3/AttendX.apk)** from the v1.6.3 release. Install it on a compatible Android device. Android may ask permission to install apps from the download source.
-2. Choose **Choose from campus catalog**, then **Mining Engineering (Practice - NOT OFFICIAL)**, year 3, semester 5. This practice dataset contains five courses and fourteen weekly class slots based on a previous timetable, with simulated semester dates (1 November 2026 – 31 January 2027).
-3. Review the timetable, start tracking attendance, explore subject history, and compare your current safe-bunk budget with the estimated remaining-semester budget.
+1. Download the signed **[AttendX.apk](https://github.com/amritesh-ak/AttendX/releases/download/v1.6.4/AttendX.apk)** from the v1.6.4 release. Install it on a compatible Android device. Android may ask permission to install apps from the download source.
+2. Open **Choose from campus catalog** and select your department and year. For a demo, select **Mining Engineering (Practice - NOT OFFICIAL)**, year 3, semester 5.
+3. Tap **Choose courses** to uncheck extra department electives, or **Review all** to see the full timetable. Check your section and class times before creating a semester.
+4. After import, add missing open electives, their weekly classes and your lab slots. Check that tutorials and PE match your registration.
 
-If the catalog is temporarily unavailable, download the [practice timetable JSON](https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/practice/mining-sem5.json) and select **Import JSON file**. Manual setup is also supported. Practice data is not the official timetable for a current semester. The full campus launch depends on official datasets.
+If the catalog is temporarily unavailable, download the [practice timetable JSON](https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/practice/mining-sem5.json) and select **Import JSON file**. Manual setup is also supported. Practice data is not the official timetable for a current semester.
 
 > Existing users should install updates over the current signed app, not uninstall it. Export a backup before changing installations. The APK is distributed independently of Google Play.
 
@@ -164,7 +165,7 @@ docs/              Architecture and engineering documentation
 
 ## Project status
 
-The signed v1.6.3 (build 19) application is available for beta testing. The remaining campus work is collection and publication of verified official timetables. No APK rebuild is required to publish compatible new timetable data. Long-duration memory, battery and broad device compatibility testing remain useful future QA work.
+The signed v1.6.4 (build 20) app is available for beta testing. Existing users can open **Settings → About → Check for updates**. The campus catalog is updated independently of the APK.
 
 - [Timetable publishing guide](catalog/README.md)
 - [Release engineering guide](tools/final_release/README.md)
