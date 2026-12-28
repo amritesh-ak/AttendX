@@ -84,6 +84,174 @@
       "semester": 8,
       "section": "B.Tech | 2026-27 Even | No labs | Select 2 of 3 DEs",
       "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/mining-btech-sem8.json"
+    },
+    {
+      "branch": "Computer Science and Engineering",
+      "semester": 2,
+      "section": "B.Tech | 2026-27 Even | No labs",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/cse-btech-sem2.json"
+    },
+    {
+      "branch": "Computer Science and Engineering",
+      "semester": 4,
+      "section": "B.Tech | 2026-27 Even | No labs | DE CSE-207 required",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/cse-btech-sem4.json"
+    },
+    {
+      "branch": "Computer Science and Engineering",
+      "semester": 6,
+      "section": "B.Tech | 2026-27 Even | No labs | Choose 1 DE",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/cse-btech-sem6.json"
+    },
+    {
+      "branch": "Ceramic Engineering",
+      "semester": 6,
+      "section": "B.Tech | 2026-27 Even | No labs | Choose 1 DE",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/ceramic-btech-sem6.json"
+    },
+    {
+      "branch": "Chemical Engineering and Technology",
+      "semester": 2,
+      "section": "B.Tech | 2026-27 Even | No labs",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/chemical-btech-sem2.json"
+    },
+    {
+      "branch": "Chemical Engineering and Technology",
+      "semester": 4,
+      "section": "B.Tech | 2026-27 Even | No labs",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/chemical-btech-sem4.json"
+    },
+    {
+      "branch": "Chemical Engineering and Technology",
+      "semester": 6,
+      "section": "B.Tech | 2026-27 Even | No labs | Choose 1 DE | Check FC",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/chemical-btech-sem6.json"
+    },
+    {
+      "branch": "Chemistry (5-Year IDD)",
+      "semester": 6,
+      "section": "5-Year IDD | 2026-27 Even | No labs | Choose 1 DE",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/chemistry-idd5-sem6.json"
+    },
+    {
+      "branch": "Chemistry",
+      "semester": 2,
+      "section": "B.Tech | 2026-27 Even | No labs",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/chemistry-btech-sem2.json"
+    },
+    {
+      "branch": "Chemistry",
+      "semester": 4,
+      "section": "B.Tech | 2026-27 Even | No labs",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/chemistry-btech-sem4.json"
+    },
+    {
+      "branch": "Civil Engineering",
+      "semester": 2,
+      "section": "B.Tech | 2026-27 Even | No labs",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/civil-btech-sem2.json"
+    },
+    {
+      "branch": "Civil Engineering",
+      "semester": 6,
+      "section": "DE CE-323 | 2026-27 Even | No labs",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/civil-btech-sem6-ce323.json"
+    },
+    {
+      "branch": "Civil Engineering",
+      "semester": 6,
+      "section": "DE CE-337 | 2026-27 Even | No labs",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/civil-btech-sem6-ce337.json"
+    },
+    {
+      "branch": "Civil Engineering",
+      "semester": 6,
+      "section": "DE CE-353 | 2026-27 Even | No labs",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/civil-btech-sem6-ce353.json"
+    },
+    {
+      "branch": "Electrical Engineering",
+      "semester": 4,
+      "section": "B.Tech | 2026-27 Even | No labs",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/electrical-btech-sem4.json"
+    },
+    {
+      "branch": "Electrical Engineering",
+      "semester": 6,
+      "section": "B.Tech | 2026-27 Even | No labs | Choose 1 DE",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/electrical-btech-sem6.json"
+    },
+    {
+      "branch": "Mechanical Engineering",
+      "semester": 2,
+      "section": "B.Tech | 2026-27 Even | No labs",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/mechanical-btech-sem2.json"
+    },
+    {
+      "branch": "Mechanical Engineering",
+      "semester": 6,
+      "section": "DE ME-323 | 2026-27 Even | No labs",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/mechanical-btech-sem6-me323.json"
+    },
+    {
+      "branch": "Mechanical Engineering",
+      "semester": 6,
+      "section": "DE ME-325 | 2026-27 Even | No labs",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/mechanical-btech-sem6-me325.json"
+    },
+    {
+      "branch": "Mechanical Engineering",
+      "semester": 6,
+      "section": "DE ME-342 | 2026-27 Even | No labs",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/mechanical-btech-sem6-me342.json"
+    },
+    {
+      "branch": "Mechanical Engineering",
+      "semester": 6,
+      "section": "DE ME-343 | 2026-27 Even | No labs",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/mechanical-btech-sem6-me343.json"
+    },
+    {
+      "branch": "Mechanical Engineering",
+      "semester": 6,
+      "section": "DE ME-361 | 2026-27 Even | No labs",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/mechanical-btech-sem6-me361.json"
+    },
+    {
+      "branch": "Mechanical Engineering",
+      "semester": 6,
+      "section": "DE ME-485 | 2026-27 Even | No labs",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/mechanical-btech-sem6-me485.json"
+    },
+    {
+      "branch": "Metallurgical Engineering",
+      "semester": 2,
+      "section": "B.Tech | 2026-27 Even | No labs",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/metallurgical-btech-sem2.json"
+    },
+    {
+      "branch": "Metallurgical Engineering",
+      "semester": 6,
+      "section": "B.Tech | 2026-27 Even | No labs | Choose 1 DE",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/metallurgical-btech-sem6.json"
+    },
+    {
+      "branch": "Mining Engineering",
+      "semester": 2,
+      "section": "B.Tech | 2026-27 Even | No labs",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/mining-btech-sem2.json"
+    },
+    {
+      "branch": "Mining Engineering",
+      "semester": 6,
+      "section": "DE MN-342 | 2026-27 Even | No labs",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/mining-btech-sem6-mn342.json"
+    },
+    {
+      "branch": "Mining Engineering",
+      "semester": 6,
+      "section": "DE MN-371 | 2026-27 Even | No labs",
+      "url": "https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/2026-27/even/mining-btech-sem6-mn371.json"
     }
   ]
 }

@@ -1,0 +1,213 @@
+{
+  "version": 1,
+  "semester": "Ceramic Engineering - B.Tech VI (2026-27 Even) | Choose 1 of 2 DEs: MCR-312, MCR-332",
+  "subjects": [
+    {
+      "code": "MCR-302",
+      "name": "Process Calculations",
+      "threshold": 75
+    },
+    {
+      "code": "MCR-303",
+      "name": "Ceramic Whitewares",
+      "threshold": 75
+    },
+    {
+      "code": "MCR-402",
+      "name": "Cement and Concrete",
+      "threshold": 75
+    },
+    {
+      "code": "MCR-312",
+      "name": "Glass Engineering",
+      "threshold": 75
+    },
+    {
+      "code": "MCR-332",
+      "name": "Nano Technology",
+      "threshold": 75
+    }
+  ],
+  "slots": [
+    {
+      "code": "MCR-303",
+      "weekday": 1,
+      "start": "15:30",
+      "end": "16:25",
+      "room": "LT 1-CER (Ceramic Engg)"
+    },
+    {
+      "code": "MCR-303",
+      "weekday": 1,
+      "start": "16:30",
+      "end": "17:25",
+      "room": "LT 1-CER (Ceramic Engg)"
+    },
+    {
+      "code": "MCR-332",
+      "weekday": 2,
+      "start": "08:00",
+      "end": "08:55",
+      "room": "LT 3-CER (Ceramic Engg)"
+    },
+    {
+      "code": "MCR-312",
+      "weekday": 2,
+      "start": "09:00",
+      "end": "09:55",
+      "room": "LT 2-CER (Ceramic Engg)"
+    },
+    {
+      "code": "MCR-402",
+      "weekday": 2,
+      "start": "11:00",
+      "end": "11:55",
+      "room": "LT 1-CER (Ceramic Engg)"
+    },
+    {
+      "code": "MCR-332",
+      "weekday": 3,
+      "start": "08:00",
+      "end": "08:55",
+      "room": "LT 3-CER (Ceramic Engg)"
+    },
+    {
+      "code": "MCR-312",
+      "weekday": 3,
+      "start": "09:00",
+      "end": "09:55",
+      "room": "LT 2-CER (Ceramic Engg)"
+    },
+    {
+      "code": "MCR-402",
+      "weekday": 3,
+      "start": "11:00",
+      "end": "11:55",
+      "room": "LT 1-CER (Ceramic Engg)"
+    },
+    {
+      "code": "MCR-302",
+      "weekday": 4,
+      "start": "14:30",
+      "end": "15:25",
+      "room": "LT 3-CER (Ceramic Engg)"
+    },
+    {
+      "code": "MCR-303",
+      "weekday": 4,
+      "start": "17:30",
+      "end": "18:25",
+      "room": "LT 1-CER (Ceramic Engg)"
+    },
+    {
+      "code": "MCR-332",
+      "weekday": 5,
+      "start": "08:00",
+      "end": "08:55",
+      "room": "LT 3-CER (Ceramic Engg)"
+    },
+    {
+      "code": "MCR-312",
+      "weekday": 5,
+      "start": "09:00",
+      "end": "09:55",
+      "room": "LT 2-CER (Ceramic Engg)"
+    },
+    {
+      "code": "MCR-402",
+      "weekday": 5,
+      "start": "11:00",
+      "end": "11:55",
+      "room": "LT 1-CER (Ceramic Engg)"
+    },
+    {
+      "code": "MCR-302",
+      "weekday": 5,
+      "start": "14:30",
+      "end": "15:25",
+      "room": "LT 3-CER (Ceramic Engg)"
+    }
+  ],
+  "start": "2027-01-05",
+  "end": "2027-04-30",
+  "calendarStatus": "verified_calendar",
+  "calendarSource": "https://iitbhu.ac.in/contents/institute/dean/doaa/doc/calendar_26-27_even.pdf",
+  "holidays": [
+    {
+      "date": "2027-01-15",
+      "label": "Kashiyatra - teaching suspended"
+    },
+    {
+      "date": "2027-01-26",
+      "label": "Republic Day"
+    },
+    {
+      "date": "2027-02-11",
+      "label": "Basant Panchami (Foundation Day)"
+    },
+    {
+      "date": "2027-02-22",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-23",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-24",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-25",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-26",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-27",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-03-05",
+      "label": "Technex - teaching suspended"
+    },
+    {
+      "date": "2027-03-10",
+      "label": "Id-ul-Fitr (subject to moon sighting, changes by institute notice)"
+    },
+    {
+      "date": "2027-03-20",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-21",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-22",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-23",
+      "label": "Intra-semester recess / Holi"
+    },
+    {
+      "date": "2027-03-24",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-26",
+      "label": "Good Friday"
+    },
+    {
+      "date": "2027-04-15",
+      "label": "Ram Navami"
+    },
+    {
+      "date": "2027-04-19",
+      "label": "Mahavir Jayanti"
+    }
+  ]
+}

@@ -1,0 +1,206 @@
+{
+  "version": 1,
+  "semester": "Chemistry - 5-Year IDD VI (2026-27 Even) | Choose 1 of 2 DEs: CH-332, CY-524",
+  "subjects": [
+    {
+      "code": "CH-322",
+      "name": "CH-322",
+      "threshold": 75
+    },
+    {
+      "code": "CH-352",
+      "name": "CH-352",
+      "threshold": 75
+    },
+    {
+      "code": "CH-411",
+      "name": "CH-411",
+      "threshold": 75
+    },
+    {
+      "code": "CH-332",
+      "name": "CH-332",
+      "threshold": 75
+    },
+    {
+      "code": "CY-524",
+      "name": "CY-524",
+      "threshold": 75
+    }
+  ],
+  "slots": [
+    {
+      "code": "CY-524",
+      "weekday": 1,
+      "start": "10:00",
+      "end": "11:25",
+      "room": "F9 (Chemistry)"
+    },
+    {
+      "code": "CH-322",
+      "weekday": 1,
+      "start": "11:30",
+      "end": "12:55",
+      "room": "G12 (Chemistry)"
+    },
+    {
+      "code": "CH-352",
+      "weekday": 2,
+      "start": "10:00",
+      "end": "10:55",
+      "room": "F9 (Chemistry)"
+    },
+    {
+      "code": "CH-411",
+      "weekday": 2,
+      "start": "11:00",
+      "end": "11:55",
+      "room": "F9 (Chemistry)"
+    },
+    {
+      "code": "CH-332",
+      "weekday": 2,
+      "start": "14:30",
+      "end": "15:25",
+      "room": "G13 (Chemistry)"
+    },
+    {
+      "code": "CH-352",
+      "weekday": 3,
+      "start": "10:00",
+      "end": "10:55",
+      "room": "F9 (Chemistry)"
+    },
+    {
+      "code": "CH-411",
+      "weekday": 3,
+      "start": "11:00",
+      "end": "11:55",
+      "room": "F9 (Chemistry)"
+    },
+    {
+      "code": "CH-332",
+      "weekday": 3,
+      "start": "14:30",
+      "end": "15:25",
+      "room": "G13 (Chemistry)"
+    },
+    {
+      "code": "CY-524",
+      "weekday": 4,
+      "start": "10:00",
+      "end": "11:25",
+      "room": "F9 (Chemistry)"
+    },
+    {
+      "code": "CH-322",
+      "weekday": 4,
+      "start": "11:30",
+      "end": "12:55",
+      "room": "G12 (Chemistry)"
+    },
+    {
+      "code": "CH-352",
+      "weekday": 5,
+      "start": "10:00",
+      "end": "10:55",
+      "room": "F9 (Chemistry)"
+    },
+    {
+      "code": "CH-411",
+      "weekday": 5,
+      "start": "11:00",
+      "end": "11:55",
+      "room": "F9 (Chemistry)"
+    },
+    {
+      "code": "CH-332",
+      "weekday": 5,
+      "start": "14:30",
+      "end": "15:25",
+      "room": "G13 (Chemistry)"
+    }
+  ],
+  "start": "2027-01-05",
+  "end": "2027-04-30",
+  "calendarStatus": "verified_calendar",
+  "calendarSource": "https://iitbhu.ac.in/contents/institute/dean/doaa/doc/calendar_26-27_even.pdf",
+  "holidays": [
+    {
+      "date": "2027-01-15",
+      "label": "Kashiyatra - teaching suspended"
+    },
+    {
+      "date": "2027-01-26",
+      "label": "Republic Day"
+    },
+    {
+      "date": "2027-02-11",
+      "label": "Basant Panchami (Foundation Day)"
+    },
+    {
+      "date": "2027-02-22",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-23",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-24",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-25",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-26",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-27",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-03-05",
+      "label": "Technex - teaching suspended"
+    },
+    {
+      "date": "2027-03-10",
+      "label": "Id-ul-Fitr (subject to moon sighting, changes by institute notice)"
+    },
+    {
+      "date": "2027-03-20",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-21",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-22",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-23",
+      "label": "Intra-semester recess / Holi"
+    },
+    {
+      "date": "2027-03-24",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-26",
+      "label": "Good Friday"
+    },
+    {
+      "date": "2027-04-15",
+      "label": "Ram Navami"
+    },
+    {
+      "date": "2027-04-19",
+      "label": "Mahavir Jayanti"
+    }
+  ]
+}

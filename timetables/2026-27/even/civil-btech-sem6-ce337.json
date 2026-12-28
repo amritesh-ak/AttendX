@@ -1,0 +1,168 @@
+{
+  "version": 1,
+  "semester": "Civil Engineering - B.Tech VI (2026-27 Even) | DE CE-337",
+  "subjects": [
+    {
+      "code": "CE-311",
+      "name": "Open Channel Flow",
+      "threshold": 75
+    },
+    {
+      "code": "CE-334",
+      "name": "Design of Steel Structure",
+      "threshold": 75
+    },
+    {
+      "code": "CE-337",
+      "name": "Prestressed Concrete Design",
+      "threshold": 75
+    }
+  ],
+  "slots": [
+    {
+      "code": "CE-334",
+      "weekday": 1,
+      "start": "08:00",
+      "end": "08:55",
+      "room": "G2 (Civil Engineering)"
+    },
+    {
+      "code": "CE-334",
+      "weekday": 1,
+      "start": "09:00",
+      "end": "09:55",
+      "room": "G2 (Civil Engineering)"
+    },
+    {
+      "code": "CE-311",
+      "weekday": 2,
+      "start": "08:00",
+      "end": "08:55",
+      "room": "G2 (Civil Engineering)"
+    },
+    {
+      "code": "CE-337",
+      "weekday": 2,
+      "start": "10:00",
+      "end": "10:55",
+      "room": "G2 (Civil Engineering)"
+    },
+    {
+      "code": "CE-311",
+      "weekday": 3,
+      "start": "08:00",
+      "end": "08:55",
+      "room": "G2 (Civil Engineering)"
+    },
+    {
+      "code": "CE-337",
+      "weekday": 3,
+      "start": "10:00",
+      "end": "10:55",
+      "room": "G2 (Civil Engineering)"
+    },
+    {
+      "code": "CE-334",
+      "weekday": 4,
+      "start": "08:00",
+      "end": "08:55",
+      "room": "G2 (Civil Engineering)"
+    },
+    {
+      "code": "CE-311",
+      "weekday": 5,
+      "start": "08:00",
+      "end": "08:55",
+      "room": "G2 (Civil Engineering)"
+    },
+    {
+      "code": "CE-337",
+      "weekday": 5,
+      "start": "10:00",
+      "end": "10:55",
+      "room": "G2 (Civil Engineering)"
+    }
+  ],
+  "start": "2027-01-05",
+  "end": "2027-04-30",
+  "calendarStatus": "verified_calendar",
+  "calendarSource": "https://iitbhu.ac.in/contents/institute/dean/doaa/doc/calendar_26-27_even.pdf",
+  "holidays": [
+    {
+      "date": "2027-01-15",
+      "label": "Kashiyatra - teaching suspended"
+    },
+    {
+      "date": "2027-01-26",
+      "label": "Republic Day"
+    },
+    {
+      "date": "2027-02-11",
+      "label": "Basant Panchami (Foundation Day)"
+    },
+    {
+      "date": "2027-02-22",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-23",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-24",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-25",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-26",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-27",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-03-05",
+      "label": "Technex - teaching suspended"
+    },
+    {
+      "date": "2027-03-10",
+      "label": "Id-ul-Fitr (subject to moon sighting, changes by institute notice)"
+    },
+    {
+      "date": "2027-03-20",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-21",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-22",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-23",
+      "label": "Intra-semester recess / Holi"
+    },
+    {
+      "date": "2027-03-24",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-26",
+      "label": "Good Friday"
+    },
+    {
+      "date": "2027-04-15",
+      "label": "Ram Navami"
+    },
+    {
+      "date": "2027-04-19",
+      "label": "Mahavir Jayanti"
+    }
+  ]
+}

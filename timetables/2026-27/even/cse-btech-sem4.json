@@ -1,0 +1,213 @@
+{
+  "version": 1,
+  "semester": "Computer Science and Engineering - B.Tech IV (2026-27 Even) | 1 DE required: CSE-207",
+  "subjects": [
+    {
+      "code": "CSE-203",
+      "name": "Algorithms",
+      "threshold": 75
+    },
+    {
+      "code": "CSE-204",
+      "name": "Operating Systems",
+      "threshold": 75
+    },
+    {
+      "code": "CSE-205",
+      "name": "Theory of Computation",
+      "threshold": 75
+    },
+    {
+      "code": "MA-202",
+      "name": "Probability and Statistics",
+      "threshold": 75
+    },
+    {
+      "code": "CSE-207",
+      "name": "Artificial Intelligence",
+      "threshold": 75
+    }
+  ],
+  "slots": [
+    {
+      "code": "CSE-204",
+      "weekday": 1,
+      "start": "10:00",
+      "end": "11:25",
+      "room": "LT2.31 (CSE (LT2))"
+    },
+    {
+      "code": "CSE-203",
+      "weekday": 1,
+      "start": "11:30",
+      "end": "12:55",
+      "room": "LT2.31 (CSE (LT2))"
+    },
+    {
+      "code": "CSE-205",
+      "weekday": 2,
+      "start": "08:00",
+      "end": "08:55",
+      "room": "LT2.31 (CSE (LT2))"
+    },
+    {
+      "code": "MA-202",
+      "weekday": 2,
+      "start": "09:00",
+      "end": "09:55",
+      "room": "LT2.12 (LT2)"
+    },
+    {
+      "code": "CSE-207",
+      "weekday": 2,
+      "start": "10:00",
+      "end": "10:55",
+      "room": "LT2.31 (CSE (LT2))"
+    },
+    {
+      "code": "CSE-205",
+      "weekday": 3,
+      "start": "08:00",
+      "end": "08:55",
+      "room": "LT2.31 (CSE (LT2))"
+    },
+    {
+      "code": "MA-202",
+      "weekday": 3,
+      "start": "09:00",
+      "end": "09:55",
+      "room": "LT2.12 (LT2)"
+    },
+    {
+      "code": "CSE-207",
+      "weekday": 3,
+      "start": "10:00",
+      "end": "10:55",
+      "room": "LT2.31 (CSE (LT2))"
+    },
+    {
+      "code": "CSE-204",
+      "weekday": 4,
+      "start": "10:00",
+      "end": "11:25",
+      "room": "LT2.31 (CSE (LT2))"
+    },
+    {
+      "code": "CSE-203",
+      "weekday": 4,
+      "start": "11:30",
+      "end": "12:55",
+      "room": "LT2.31 (CSE (LT2))"
+    },
+    {
+      "code": "CSE-205",
+      "weekday": 5,
+      "start": "08:00",
+      "end": "08:55",
+      "room": "LT2.31 (CSE (LT2))"
+    },
+    {
+      "code": "MA-202",
+      "weekday": 5,
+      "start": "09:00",
+      "end": "09:55",
+      "room": "LT2.12 (LT2)"
+    },
+    {
+      "code": "CSE-207",
+      "weekday": 5,
+      "start": "10:00",
+      "end": "10:55",
+      "room": "LT2.31 (CSE (LT2))"
+    },
+    {
+      "code": "MA-202",
+      "weekday": 5,
+      "start": "15:30",
+      "end": "16:25",
+      "room": "LT2.12 (LT2)"
+    }
+  ],
+  "start": "2027-01-05",
+  "end": "2027-04-30",
+  "calendarStatus": "verified_calendar",
+  "calendarSource": "https://iitbhu.ac.in/contents/institute/dean/doaa/doc/calendar_26-27_even.pdf",
+  "holidays": [
+    {
+      "date": "2027-01-15",
+      "label": "Kashiyatra - teaching suspended"
+    },
+    {
+      "date": "2027-01-26",
+      "label": "Republic Day"
+    },
+    {
+      "date": "2027-02-11",
+      "label": "Basant Panchami (Foundation Day)"
+    },
+    {
+      "date": "2027-02-22",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-23",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-24",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-25",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-26",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-27",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-03-05",
+      "label": "Technex - teaching suspended"
+    },
+    {
+      "date": "2027-03-10",
+      "label": "Id-ul-Fitr (subject to moon sighting, changes by institute notice)"
+    },
+    {
+      "date": "2027-03-20",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-21",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-22",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-23",
+      "label": "Intra-semester recess / Holi"
+    },
+    {
+      "date": "2027-03-24",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-26",
+      "label": "Good Friday"
+    },
+    {
+      "date": "2027-04-15",
+      "label": "Ram Navami"
+    },
+    {
+      "date": "2027-04-19",
+      "label": "Mahavir Jayanti"
+    }
+  ]
+}
