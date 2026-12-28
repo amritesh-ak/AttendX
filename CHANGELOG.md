@@ -1,3 +1,10 @@
+# V1.6.4 - Campus timetable review
+
+- Show a checklist after a successful campus fetch or a confirmed saved copy.
+- Open course selection directly to exclude extra department electives and their weekly classes, or review the full timetable first.
+- Remind students to add open electives, weekly meetings and labs, and to check section timings, tutorials and PE.
+- Keep manual JSON import, the attendance calculation and the database schema unchanged.
+
 # V1.6.1 - final release candidate
 
 - Independent timetable scroll and expansion state; stable calendar selection.

@@ -6,6 +6,7 @@ import '../core/database.dart';
 import '../core/import_data.dart';
 import '../core/providers.dart';
 import 'catalog_picker.dart';
+import 'catalog_reminder.dart';
 import '../core/smart_advice.dart';
 import 'smart_widgets.dart';
 import 'earlier_attendance.dart';
@@ -1686,13 +1687,12 @@ class SetupScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _previewAndSave(
+  Future<String?> _reviewTimetable(
     BuildContext context,
-    WidgetRef ref,
     TimetableImport input,
-  ) async {
+  ) {
     final conflicts = timetableConflicts(input);
-    final approved = await showDialog<String>(
+    return showDialog<String>(
       context: context,
       builder: (dialog) => AlertDialog(
         title: const Text('Review timetable'),
@@ -1768,6 +1768,17 @@ class SetupScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _previewAndSave(
+    BuildContext context,
+    WidgetRef ref,
+    TimetableImport input, {
+    bool chooseFirst = false,
+  }) async {
+    final approved = chooseFirst
+        ? 'choose'
+        : await _reviewTimetable(context, input);
     if (approved == null || !context.mounted) {
       return;
     }
@@ -1895,9 +1906,18 @@ class SetupScreen extends ConsumerWidget {
     final input = await Navigator.of(context).push<TimetableImport>(
       MaterialPageRoute(builder: (_) => const CampusCatalogScreen()),
     );
-    if (input != null && context.mounted) {
-      await _previewAndSave(context, ref, input);
-    }
+    if (input == null || !context.mounted) return;
+    final action = await showDialog<CatalogAction>(
+      context: context,
+      builder: (_) => const CatalogReminder(),
+    );
+    if (action == null || !context.mounted) return;
+    await _previewAndSave(
+      context,
+      ref,
+      input,
+      chooseFirst: action == CatalogAction.choose,
+    );
   }
 
   @override
