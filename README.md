@@ -1,143 +1,98 @@
 <div align="center">
-  <img src="docs/branding/attendx-logo.svg" alt="AttendX logo" width="104" />
+  <img src="docs/branding/attendx-logo.svg" width="76" alt="AttendX logo" />
   <h1>AttendX</h1>
-  <p><strong>Know your attendance. Plan your semester.</strong></p>
-  <p>An offline-first Android application for subject-wise attendance tracking and reliable bunk planning, built for the college classroom.</p>
-  <p>
-    <a href="https://github.com/amritesh-ak/AttendX/releases/tag/v1.6.4"><img src="https://img.shields.io/badge/Download-Android%20APK-16834B?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK" /></a>
-    <a href="https://github.com/amritesh-ak/AttendX/actions/workflows/attendx-ci.yml"><img src="https://github.com/amritesh-ak/AttendX/actions/workflows/attendx-ci.yml/badge.svg?branch=main" alt="AttendX CI status" /></a>
-  </p>
-  <p>
-    <img src="https://img.shields.io/badge/Release-v1.6.4-16834B" alt="Release v1.6.4" />
-    <img src="https://img.shields.io/badge/Flutter-Dart-02569B?logo=flutter" alt="Flutter and Dart" />
-    <img src="https://img.shields.io/badge/SQLite-Drift-003B57?logo=sqlite" alt="SQLite and Drift" />
-    <img src="https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white" alt="Android 7 or newer" />
-  </p>
-  <p><a href="#try-it-in-two-minutes">Try the app</a> · <a href="#engineering-highlights">Engineering</a> · <a href="#verification-and-performance">Quality</a> · <a href="#build-from-source">Build locally</a></p>
+  <p><strong>Track attendance offline. See what missing your next class would mean.</strong></p>
+  <p><a href="https://github.com/amritesh-ak/AttendX/releases/download/v1.6.4/AttendX.apk"><strong>Download AttendX.apk</strong></a> · <a href="https://github.com/amritesh-ak/AttendX/releases/tag/v1.6.4">v1.6.4 beta</a> · Android 7.0+ · No account required</p>
+  <p><a href="#student-guide">Set up a semester</a> · <a href="#missing-timetable">Missing timetable?</a> · <a href="#engineering-tour">Engineering tour</a> · <a href="#build-from-source">Run locally</a></p>
 </div>
 
-## The problem
+AttendX turns a weekly timetable into a daily attendance register. Mark a class present, absent or cancelled, add an extra session, and see how the change affects each subject. It is an independent student project built for IIT (BHU) Varanasi.
 
-A student's attendance spreadsheet rarely matches reality: classes get cancelled, lecturers change timings, extra sessions appear, and a semester's remaining attendance budget changes. A simple percentage cannot tell a student whether missing the next lecture would breach the attendance requirement.
+**Can I miss the next class?** Suppose you’ve attended 16 of 20 classes and need 75%. You can miss **one** right now. If ten classes remain, you can miss **three in total** by attending the other seven. [See how cancellations change the answer](#attendance-math).
 
-AttendX combines a date-aware timetable, a local attendance ledger and two distinct attendance budgets. The result is a practical tool for daily use, rather than a static attendance calculator. It was developed with IIT (BHU) students in mind and does not require a login.
+**Built with** Flutter, Dart, Riverpod, Drift (SQLite) and Kotlin. [108 Flutter tests passed for v1.6.4](#verification) · [Architecture](docs/ARCHITECTURE.md)
 
 <!-- PORTFOLIO_GALLERY_START -->
 ## Screenshots
 
 <div align="center">
-<table>
-<tr>
-<td align="center"><strong>Home dashboard</strong></td>
-<td align="center"><strong>Subject insights</strong></td>
-</tr>
-<tr>
-<td><img src="docs/screenshots/home.png" alt="Home dashboard" width="260" /></td>
-<td><img src="docs/screenshots/subjects.png" alt="Subject insights" width="260" /></td>
-</tr>
-<tr>
-<td align="center"><strong>Attendance calendar</strong></td>
-<td align="center"><strong>Weekly timetable</strong></td>
-</tr>
-<tr>
-<td><img src="docs/screenshots/attendance-calendar.png" alt="Attendance calendar" width="260" /></td>
-<td><img src="docs/screenshots/timetable.png" alt="Weekly timetable" width="260" /></td>
-</tr>
-</table>
+  <a href="docs/screenshots/subjects.png"><img src="docs/screenshots/subjects.png" alt="Home dashboard showing 77.8% attendance and today’s classes" width="185" /></a>
+  <a href="docs/screenshots/home.png"><img src="docs/screenshots/home.png" alt="Subject list with current and forecast absence allowances" width="185" /></a>
+  <a href="docs/screenshots/attendance-calendar.png"><img src="docs/screenshots/attendance-calendar.png" alt="Weekly timetable with 14 scheduled classes" width="185" /></a>
+  <a href="docs/screenshots/timetable.png"><img src="docs/screenshots/timetable.png" alt="Semester setup with catalog, JSON and manual options" width="185" /></a>
 </div>
 
-Actual Android device captures using the practice dataset; sample attendance is for demonstration only.
+*Home · Subjects · Weekly timetable · Semester setup. Select a screenshot to enlarge it. These Android captures use fictional practice data.*
 <!-- PORTFOLIO_GALLERY_END -->
 
-## Try it in two minutes
+## Student guide
 
-1. Download the signed **[AttendX.apk](https://github.com/amritesh-ak/AttendX/releases/download/v1.6.4/AttendX.apk)** from the v1.6.4 release. Install it on a compatible Android device. Android may ask permission to install apps from the download source.
-2. Open **Choose from campus catalog** and select your department and year. For a demo, select **Mining Engineering (Practice - NOT OFFICIAL)**, year 3, semester 5.
-3. Tap **Choose courses** to uncheck extra department electives, or **Review all** to see the full timetable. Check your section and class times before creating a semester.
-4. After import, add missing open electives, their weekly classes and your lab slots. Check that tutorials and PE match your registration.
+Install the [signed Android APK](https://github.com/amritesh-ak/AttendX/releases/download/v1.6.4/AttendX.apk) from [GitHub Releases](https://github.com/amritesh-ak/AttendX/releases/tag/v1.6.4). Android may ask you to allow installation from your browser. **Updating?** Export a backup first, then install over the existing app without uninstalling it. You can also use **Settings → About → Check for updates**.
 
-If the catalog is temporarily unavailable, download the [practice timetable JSON](https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/practice/mining-sem5.json) and select **Import JSON file**. Manual setup is also supported. Practice data is not the official timetable for a current semester.
+### Import your timetable
 
-> Existing users should install updates over the current signed app, not uninstall it. Export a backup before changing installations. The APK is distributed independently of Google Play.
+1. Open **Semester & subjects → Choose from campus catalog**. Select your department and academic year.
+2. Check the semester shown. If several entries match, choose your **semester / section** and elective variant. For example, Electronics Engineering students in Year 3, Semester 6 should pick the entry for their registered elective (EC-314, EC-323 or EC-332).
+3. Tap **Review timetable**. On the **Check your timetable** screen, tap **Choose courses**, uncheck department electives (DEs) you did not register for, then tap **Review selected**. If all courses apply, tap **Review all**.
+4. Compare the dates, section and class times with your registration before tapping **Create semester**.
 
-## What the app does
+### Complete your weekly schedule
 
-| Daily tracking | Schedule and history | Reliability |
-| --- | --- | --- |
-| Automatically generated daily classes | Interactive daily and weekly timetable | Local SQLite database and backups |
-| One-tap attendance, cancellations and extra classes | Subject-level attendance calendar and earlier totals | No registration or cloud attendance storage |
-| Separate earned and forecast bunk budgets | Effective-date timetable revisions and historical backfill | Configurable Android reminders |
-| Recovery warnings and bulk corrections | Semester and subject-specific schedule management | Remote timetable imports and signed APK updates |
+Campus entries labelled **No labs** leave out lab sessions. Check open electives (OEs), tutorials and PE against your own timetable.
 
-## Engineering highlights
+- **Missing subject?** Use **Semester & subjects → Add subject** for each missing course, including any separately registered lab.
+- **Missing class?** Use **Timetable → Add weekly class**. Pick the subject, day and times. Repeat for every meeting. An OE that meets Tuesday and Friday needs two weekly entries. If the subject already exists, just add the missing slots.
 
-**1. Exact attendance decisions.** The engine checks the attendance threshold using integer comparisons. Unmarked past lectures are treated conservatively for bunk advice; cancellations are excluded. Forecasts are conditional, not permission to miss a class.
+### Missing timetable?
 
-**2. Temporal scheduling.** Weekly patterns have effective dates and exclusive retirement dates. Schedule generation respects subject durations and holidays. Explicit lecture records, including cancellations and extra classes, take precedence over recurring patterns. Historical schedule visibility is separate from confirmed attendance totals.
-
-**3. Local data integrity.** Drift provides a typed SQLite persistence layer. Composite uniqueness constraints, foreign keys, transactional writes and validated backups protect relationships and reduce duplicate records. Earlier aggregate attendance remains separate from date-specific records, so the app never fabricates which dates were attended.
-
-**4. Independent data and app delivery.** Timetable JSON is published from a separate GitHub branch, so a compatible dataset can be updated without compiling another APK. Application updates use a versioned manifest, a GitHub release asset and Android's signing checks. No attendance records are sent to the catalog or update channel.
-
-### Architecture
-
-```mermaid
-flowchart LR
-    subgraph Android[Android device]
-        UI[Flutter UI / Riverpod] --> Repo[Attendance repository]
-        Repo <--> DB[(SQLite / Drift)]
-        DB --> Logic[Schedule and attendance engine]
-        Logic --> UI
-        Logic --> Reminders[Kotlin / Android reminders]
-        DB <--> Backup[Local backup JSON]
-        Catalog[Catalog validation] --> Repo
-        Updates[Update checker] --> UI
-    end
-    Git[GitHub timetable branch] -->|HTTPS JSON| Catalog
-    Git -->|Version manifest| Updates
-    Release[GitHub Releases] -->|Signed APK| Install[Android package installer]
-    Updates --> Install
-```
-
-[Architecture, data model and engineering trade-offs](docs/ARCHITECTURE.md) · [Implementation notes and bug fixes](docs/ENGINEERING.md)
-
-### How safe bunks are calculated
-
-For each subject, recorded attendance is `P / (P + A) × 100`, where `P` is present and `A` is absent. With 16 present classes and 4 absent classes, attendance is 80%. At a strict 75% threshold, one more absence gives 76.19%, but two give 72.73%. Therefore the earned safe-bunk count is one, assuming no unresolved earlier attendance.
-
-The semester forecast additionally uses the remaining scheduled classes. It changes when classes are cancelled, added or rescheduled. A forecast is not an earned allowance. [Full calculation and edge-case notes](docs/ENGINEERING.md#attendance-engine).
-
-## Verification and performance
-
-The following results were recorded during the **v1.6.3 release QA on 15 December 2026**. They are measurements, not guarantees for every device.
-
-| Metric | Recorded result |
-| --- | ---: |
-| Flutter/Dart automated tests | **102 passed** |
-| Physical Android devices used for project QA | **2** |
-| Mean of five cold activity launches | **370 ms** |
-| Memory PSS after launch (single snapshot) | **57.8 MiB** |
-| Universal signed release APK | **59.8 MiB** |
-| Packaged Android ABIs | **3** (ARM64, ARM32, x86_64) |
-
-GitHub Actions runs analysis, automated tests, catalog validation and a debug QA build. Release builds are signed privately and checked for package identity and supported ABIs. A controlled v1.6.1 → v1.6.2 upgrade preserved all six exported backup tables; the v1.6.2 → v1.6.3 internet-based update was verified on-device by the project maintainer.
-
-[Release QA evidence, measurement method and limitations](docs/RELEASE_EVIDENCE.md) · [CI runs](https://github.com/amritesh-ak/AttendX/actions)
-
-## Technology stack
-
-| Layer | Technology |
+| What you see | What to do |
 | --- | --- |
-| Mobile UI | Flutter, Dart, Material 3 |
-| State and navigation | Riverpod, GoRouter |
-| Persistence | SQLite, Drift |
-| Android integration | Kotlin, Android notification and alarm APIs, platform channels |
-| Data delivery | Versioned JSON, HTTPS, GitHub data branch |
-| Quality and distribution | Flutter tests, Python validation, GitHub Actions, Gradle, Android release signing |
+| Your department, semester or section is missing | Tap **Refresh catalog**. If it is still missing, use **Create semester manually** in **Semester & subjects**. Enter the semester dates, then [add your subjects and weekly classes](#complete-your-weekly-schedule). |
+| You have a compatible AttendX timetable JSON | Choose **Import JSON file** and check the schedule before creating the semester. |
+| The catalog is offline | If offered, choose **Review saved timetable** and check its age. Otherwise retry when connected or use manual setup. |
+
+**Just exploring?** Select **Mining Engineering (Practice - NOT OFFICIAL) → Year 3 → Semester 5**, or import the [practice JSON](https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/practice/mining-sem5.json). Use this fictional semester for a demo only.
+
+**Privacy and limits.** Attendance stays on your device. Catalog downloads and update checks use the network. Keep exported backups private. Android battery settings can affect reminders. Check your records and attendance requirements with your instructor. AttendX is independent of the institute's official attendance system.
+
+## Engineering tour
+
+Flutter screens use Riverpod for state and GoRouter for navigation. A [repository](lib/core/repository.dart) applies schedule changes to a [local SQLite database](lib/core/database.dart) through Drift. Kotlin handles Android reminders. The [architecture diagram](docs/ARCHITECTURE.md) shows how the pieces connect.
+
+### Attendance math
+
+The [attendance engine](lib/core/bunk_budget.dart) compares integer counts against the threshold before rounding a percentage for display. The [forecast regression test](test/v1_budget_test.dart) starts at 16 present, 4 absent, no unmarked classes and a 75% minimum.
+
+| Question | Calculation | Result |
+| --- | --- | --- |
+| How many can I miss immediately? | One absence leaves 16/21 (76.19%). Two leave 16/22 (72.73%). | **1** |
+| How many can I miss across ten remaining classes? | Attending seven gives 23/30 (76.67%). | **3** |
+| What if five of those ten classes are cancelled? | Attending three of the remaining five gives 19/25 (76%). | **2** |
+
+Cancellations reduce the opportunities to earn attendance. The recorded percentage stays at **80%** and the immediate allowance stays at **one**. Each forecast assumes you attend every other remaining class. Unmarked past classes count as possible absences for planning and stay separate from confirmed totals.
+
+### Code and regression tests
+
+The [2026–27 even semester catalog snapshot](https://github.com/amritesh-ak/AttendX/blob/457edc637db8515590499fc906939045c727bf68/catalog.json) contains **41 timetable entries across 10 departments**, plus one practice entry. Several entries cover the same semester with different elective choices. The app keeps course selection separate from the download so students can check what belongs in their own register.
+
+| Engineering problem | Design choice | Evidence |
+| --- | --- | --- |
+| A timetable changes halfway through a term | [Date ranges on weekly slots](lib/core/repository.dart) preserve history. Earlier aggregate totals stay separate from individual lecture records. | [Historical changes, holidays and overlap rollback](test/v162_history_fix_test.dart) |
+| A department lists more electives than one student takes | The [pre-import checklist](lib/features/catalog_reminder.dart) lets the student review courses before the app creates a semester. | [Catalog review widget tests](test/catalog_reminder_test.dart) |
+| A backup contains invalid data | [Restore validation and transactions](lib/core/backup.dart) protect the existing database from partial writes. | [Atomic restore and schema upgrade tests](test/refinement_test.dart) |
+| Timetables change more often than the app | The [catalog reader](lib/core/catalog.dart) loads versioned JSON from a separate [timetable branch](https://github.com/amritesh-ak/AttendX/tree/timetable). Compatible data updates need no APK rebuild. | [Catalog tests](test/v13_catalog_test.dart) and [publication validator](tools/validate_catalog.py) |
+
+### Verification
+
+- **[v1.6.4 beta, build 20](https://github.com/amritesh-ak/AttendX/releases/tag/v1.6.4)** passed 108 Flutter tests. The signed APK was checked for package identity, signing certificate and three Android ABIs. The campus review flow was also tested on a physical phone.
+- **[GitHub Actions](.github/workflows/attendx-ci.yml)** runs static analysis, Flutter and Python tests, catalog validation and a debug APK build. [View the passing run for the v1.6.4 source](https://github.com/amritesh-ak/AttendX/actions/runs/52259077737).
+- **[Earlier device measurements](docs/RELEASE_EVIDENCE.md)** for v1.6.3 averaged 369.8 ms across five cold Android activity launches on one phone. This measures activity launch time only. See the report for test conditions and upgrade checks.
+
+[Engineering notes](docs/ENGINEERING.md) · [Catalog publishing](catalog/README.md) · [Release process](tools/final_release/README.md) · [Changelog](CHANGELOG.md)
 
 ## Build from source
 
-The current target is Android. Install Flutter (project QA used 3.44.6), an Android SDK and JDK 21. Connect an Android device or use a compatible emulator.
+Use Flutter 3.44.6, JDK 21 and the Android SDK to match CI. Start an Android emulator or connect a development device. Use an emulator if your daily phone already has the signed release installed.
 
 ```bash
 git clone https://github.com/amritesh-ak/AttendX.git
@@ -149,29 +104,6 @@ flutter test
 flutter run
 ```
 
-If the Drift schema changes, regenerate its Dart bindings with `dart run build_runner build --delete-conflicting-outputs`. Use `flutter build apk --debug` for local QA. Do not distribute a debug-signed build as a production release.
+For a focused review, run `flutter test test/v1_budget_test.dart` or `flutter test test/catalog_reminder_test.dart`. If you change the Drift schema, regenerate the bindings with `dart run build_runner build --delete-conflicting-outputs`.
 
-```text
-lib/core/          Database, repository, import and attendance logic
-lib/features/      Screens, forms and user interaction
-lib/main.dart      App entry point, routes and theme
-android/           Kotlin integration and Android build configuration
-test/              Unit, repository and widget regression tests
-catalog/           Timetable publication instructions
-examples/          Sample data
-tools/             Validation, QA and release utilities
-docs/              Architecture and engineering documentation
-```
-
-## Project status
-
-The signed v1.6.4 (build 20) app is available for beta testing. Existing users can open **Settings → About → Check for updates**. The campus catalog is updated independently of the APK.
-
-- [Timetable publishing guide](catalog/README.md)
-- [Release engineering guide](tools/final_release/README.md)
-- [Changelog](CHANGELOG.md)
-- [Report an issue](https://github.com/amritesh-ak/AttendX/issues)
-
-## Privacy and academic disclaimer
-
-AttendX is an independent student project, not an official IIT (BHU) system. The database stays on the device; network access supports catalog and application update retrieval. Backups may contain personal attendance records and should stay private. Attendance advice is only as reliable as the recorded data and the selected requirement. Verify official attendance with the instructor and applicable academic rules. Android battery policies can affect reminder delivery.
+[Report an issue](https://github.com/amritesh-ak/AttendX/issues) with the app version, Android version and steps to reproduce. Remove personal records from screenshots and keep backup files private.
