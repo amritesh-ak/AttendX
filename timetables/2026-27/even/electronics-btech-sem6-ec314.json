@@ -1,0 +1,194 @@
+{
+  "version": 1,
+  "semester": "Electronics Engineering - B.Tech VI (2026-27 Even) | DE EC-314",
+  "subjects": [
+    {
+      "code": "EC-313",
+      "name": "Digital Signal Processing",
+      "threshold": 75
+    },
+    {
+      "code": "EC-322",
+      "name": "Electronics Measurement and Instrumentation",
+      "threshold": 75
+    },
+    {
+      "code": "EC-342",
+      "name": "Microwave Engineering",
+      "threshold": 75
+    },
+    {
+      "code": "EC-314",
+      "name": "Telecommunication Networks",
+      "threshold": 75
+    }
+  ],
+  "slots": [
+    {
+      "code": "EC-313",
+      "weekday": 2,
+      "start": "09:00",
+      "end": "09:55",
+      "room": "302 (Electronics)"
+    },
+    {
+      "code": "EC-342",
+      "weekday": 2,
+      "start": "10:00",
+      "end": "10:55",
+      "room": "302 (Electronics)"
+    },
+    {
+      "code": "EC-322",
+      "weekday": 2,
+      "start": "11:00",
+      "end": "11:55",
+      "room": "302 (Electronics)"
+    },
+    {
+      "code": "EC-314",
+      "weekday": 2,
+      "start": "14:30",
+      "end": "15:25",
+      "room": "225 (Electronics)"
+    },
+    {
+      "code": "EC-313",
+      "weekday": 3,
+      "start": "09:00",
+      "end": "09:55",
+      "room": "302 (Electronics)"
+    },
+    {
+      "code": "EC-342",
+      "weekday": 3,
+      "start": "10:00",
+      "end": "10:55",
+      "room": "302 (Electronics)"
+    },
+    {
+      "code": "EC-322",
+      "weekday": 3,
+      "start": "11:00",
+      "end": "11:55",
+      "room": "302 (Electronics)"
+    },
+    {
+      "code": "EC-314",
+      "weekday": 3,
+      "start": "14:30",
+      "end": "15:25",
+      "room": "225 (Electronics)"
+    },
+    {
+      "code": "EC-313",
+      "weekday": 5,
+      "start": "09:00",
+      "end": "09:55",
+      "room": "302 (Electronics)"
+    },
+    {
+      "code": "EC-342",
+      "weekday": 5,
+      "start": "10:00",
+      "end": "10:55",
+      "room": "302 (Electronics)"
+    },
+    {
+      "code": "EC-322",
+      "weekday": 5,
+      "start": "11:00",
+      "end": "11:55",
+      "room": "302 (Electronics)"
+    },
+    {
+      "code": "EC-314",
+      "weekday": 5,
+      "start": "14:30",
+      "end": "15:25",
+      "room": "225 (Electronics)"
+    }
+  ],
+  "start": "2027-01-05",
+  "end": "2027-04-30",
+  "calendarStatus": "verified_calendar",
+  "calendarSource": "https://iitbhu.ac.in/contents/institute/dean/doaa/doc/calendar_26-27_even.pdf",
+  "holidays": [
+    {
+      "date": "2027-01-15",
+      "label": "Kashiyatra - teaching suspended"
+    },
+    {
+      "date": "2027-01-26",
+      "label": "Republic Day"
+    },
+    {
+      "date": "2027-02-11",
+      "label": "Basant Panchami (Foundation Day) - 20 Feb follows Thursday timetable"
+    },
+    {
+      "date": "2027-02-22",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-23",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-24",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-25",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-26",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-27",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-03-05",
+      "label": "Technex - teaching suspended"
+    },
+    {
+      "date": "2027-03-10",
+      "label": "Id-ul-Fitr (subject to moon sighting, changes by institute notice)"
+    },
+    {
+      "date": "2027-03-20",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-21",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-22",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-23",
+      "label": "Intra-semester recess / Holi"
+    },
+    {
+      "date": "2027-03-24",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-26",
+      "label": "Good Friday"
+    },
+    {
+      "date": "2027-04-15",
+      "label": "Ram Navami"
+    },
+    {
+      "date": "2027-04-19",
+      "label": "Mahavir Jayanti"
+    }
+  ]
+}

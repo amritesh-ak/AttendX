@@ -1,0 +1,194 @@
+{
+  "version": 1,
+  "semester": "Mining Engineering - B.Tech VIII (2026-27 Even) | Choose 2 of 3 DEs: MN-441, MN-442, MN-473",
+  "subjects": [
+    {
+      "code": "MN-311",
+      "name": "Mine Planning",
+      "threshold": 75
+    },
+    {
+      "code": "MN-441",
+      "name": "Rehabilitation and resettlement (DE)",
+      "threshold": 75
+    },
+    {
+      "code": "MN-442",
+      "name": "Principles of Mechanical Excavation in Rockmass (DE)",
+      "threshold": 75
+    },
+    {
+      "code": "MN-473",
+      "name": "Mine Disasters (DE)",
+      "threshold": 75
+    }
+  ],
+  "slots": [
+    {
+      "code": "MN-473",
+      "weekday": 1,
+      "start": "14:30",
+      "end": "15:25",
+      "room": "LR1-MIN (Mining)"
+    },
+    {
+      "code": "MN-311",
+      "weekday": 2,
+      "start": "08:00",
+      "end": "08:55",
+      "room": "LR1-MIN (Mining)"
+    },
+    {
+      "code": "MN-441",
+      "weekday": 2,
+      "start": "11:00",
+      "end": "11:55",
+      "room": "LR1-MIN (Mining)"
+    },
+    {
+      "code": "MN-442",
+      "weekday": 2,
+      "start": "12:00",
+      "end": "12:55",
+      "room": "LR1-MIN (Mining)"
+    },
+    {
+      "code": "MN-473",
+      "weekday": 2,
+      "start": "15:30",
+      "end": "16:25",
+      "room": "LR1-MIN (Mining)"
+    },
+    {
+      "code": "MN-473",
+      "weekday": 2,
+      "start": "16:30",
+      "end": "17:25",
+      "room": "LR1-MIN (Mining)"
+    },
+    {
+      "code": "MN-311",
+      "weekday": 3,
+      "start": "08:00",
+      "end": "08:55",
+      "room": "LR1-MIN (Mining)"
+    },
+    {
+      "code": "MN-441",
+      "weekday": 3,
+      "start": "11:00",
+      "end": "11:55",
+      "room": "LR1-MIN (Mining)"
+    },
+    {
+      "code": "MN-442",
+      "weekday": 3,
+      "start": "12:00",
+      "end": "12:55",
+      "room": "LR1-MIN (Mining)"
+    },
+    {
+      "code": "MN-311",
+      "weekday": 5,
+      "start": "08:00",
+      "end": "08:55",
+      "room": "LR1-MIN (Mining)"
+    },
+    {
+      "code": "MN-441",
+      "weekday": 5,
+      "start": "11:00",
+      "end": "11:55",
+      "room": "LR1-MIN (Mining)"
+    },
+    {
+      "code": "MN-442",
+      "weekday": 5,
+      "start": "12:00",
+      "end": "12:55",
+      "room": "LR1-MIN (Mining)"
+    }
+  ],
+  "start": "2027-01-05",
+  "end": "2027-04-30",
+  "calendarStatus": "verified_calendar",
+  "calendarSource": "https://iitbhu.ac.in/contents/institute/dean/doaa/doc/calendar_26-27_even.pdf",
+  "holidays": [
+    {
+      "date": "2027-01-15",
+      "label": "Kashiyatra - teaching suspended"
+    },
+    {
+      "date": "2027-01-26",
+      "label": "Republic Day"
+    },
+    {
+      "date": "2027-02-11",
+      "label": "Basant Panchami (Foundation Day) - 20 Feb follows Thursday timetable"
+    },
+    {
+      "date": "2027-02-22",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-23",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-24",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-25",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-26",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-27",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-03-05",
+      "label": "Technex - teaching suspended"
+    },
+    {
+      "date": "2027-03-10",
+      "label": "Id-ul-Fitr (subject to moon sighting, changes by institute notice)"
+    },
+    {
+      "date": "2027-03-20",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-21",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-22",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-23",
+      "label": "Intra-semester recess / Holi"
+    },
+    {
+      "date": "2027-03-24",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-26",
+      "label": "Good Friday"
+    },
+    {
+      "date": "2027-04-15",
+      "label": "Ram Navami"
+    },
+    {
+      "date": "2027-04-19",
+      "label": "Mahavir Jayanti"
+    }
+  ]
+}

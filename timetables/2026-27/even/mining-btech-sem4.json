@@ -1,0 +1,194 @@
+{
+  "version": 1,
+  "semester": "Mining Engineering - B.Tech IV (2026-27 Even) | 4 compulsory courses included",
+  "subjects": [
+    {
+      "code": "MA-202",
+      "name": "Probability and Statistics",
+      "threshold": 75
+    },
+    {
+      "code": "MN-232",
+      "name": "Practices of Mine Design",
+      "threshold": 75
+    },
+    {
+      "code": "MN-241",
+      "name": "Underground Mine Environment & Ventilation",
+      "threshold": 75
+    },
+    {
+      "code": "MN-242",
+      "name": "Mine Surveying",
+      "threshold": 75
+    }
+  ],
+  "slots": [
+    {
+      "code": "MN-232",
+      "weekday": 1,
+      "start": "10:00",
+      "end": "11:25",
+      "room": "LR4 (Mining)"
+    },
+    {
+      "code": "MA-202",
+      "weekday": 2,
+      "start": "09:00",
+      "end": "09:55",
+      "room": "LR4 (Mining)"
+    },
+    {
+      "code": "MN-242",
+      "weekday": 2,
+      "start": "10:00",
+      "end": "10:55",
+      "room": "LR4 (Mining)"
+    },
+    {
+      "code": "MN-241",
+      "weekday": 2,
+      "start": "11:00",
+      "end": "11:55",
+      "room": "LR4 (Mining)"
+    },
+    {
+      "code": "MA-202",
+      "weekday": 3,
+      "start": "09:00",
+      "end": "09:55",
+      "room": "LR4 (Mining)"
+    },
+    {
+      "code": "MN-242",
+      "weekday": 3,
+      "start": "10:00",
+      "end": "10:55",
+      "room": "LR4 (Mining)"
+    },
+    {
+      "code": "MN-241",
+      "weekday": 3,
+      "start": "11:00",
+      "end": "11:55",
+      "room": "LR4 (Mining)"
+    },
+    {
+      "code": "MA-202",
+      "weekday": 5,
+      "start": "09:00",
+      "end": "09:55",
+      "room": "LR4 (Mining)"
+    },
+    {
+      "code": "MN-242",
+      "weekday": 5,
+      "start": "10:00",
+      "end": "10:55",
+      "room": "LR4 (Mining)"
+    },
+    {
+      "code": "MN-241",
+      "weekday": 5,
+      "start": "11:00",
+      "end": "11:55",
+      "room": "LR4 (Mining)"
+    },
+    {
+      "code": "MA-202",
+      "weekday": 5,
+      "start": "15:30",
+      "end": "16:25",
+      "room": "LR4 (Mining)"
+    },
+    {
+      "code": "MN-242",
+      "weekday": 5,
+      "start": "16:30",
+      "end": "17:25",
+      "room": "LR4 (Mining)"
+    }
+  ],
+  "start": "2027-01-05",
+  "end": "2027-04-30",
+  "calendarStatus": "verified_calendar",
+  "calendarSource": "https://iitbhu.ac.in/contents/institute/dean/doaa/doc/calendar_26-27_even.pdf",
+  "holidays": [
+    {
+      "date": "2027-01-15",
+      "label": "Kashiyatra - teaching suspended"
+    },
+    {
+      "date": "2027-01-26",
+      "label": "Republic Day"
+    },
+    {
+      "date": "2027-02-11",
+      "label": "Basant Panchami (Foundation Day) - 20 Feb follows Thursday timetable"
+    },
+    {
+      "date": "2027-02-22",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-23",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-24",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-25",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-26",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-27",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-03-05",
+      "label": "Technex - teaching suspended"
+    },
+    {
+      "date": "2027-03-10",
+      "label": "Id-ul-Fitr (subject to moon sighting, changes by institute notice)"
+    },
+    {
+      "date": "2027-03-20",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-21",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-22",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-23",
+      "label": "Intra-semester recess / Holi"
+    },
+    {
+      "date": "2027-03-24",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-26",
+      "label": "Good Friday"
+    },
+    {
+      "date": "2027-04-15",
+      "label": "Ram Navami"
+    },
+    {
+      "date": "2027-04-19",
+      "label": "Mahavir Jayanti"
+    }
+  ]
+}

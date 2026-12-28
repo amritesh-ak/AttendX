@@ -1,0 +1,220 @@
+{
+  "version": 1,
+  "semester": "Metallurgical Engineering - B.Tech IV (2026-27 Even) | 5 compulsory courses included",
+  "subjects": [
+    {
+      "code": "MT-211",
+      "name": "MT-211",
+      "threshold": 75
+    },
+    {
+      "code": "MT-221",
+      "name": "MT-221",
+      "threshold": 75
+    },
+    {
+      "code": "MT-301",
+      "name": "MT-301",
+      "threshold": 75
+    },
+    {
+      "code": "MT-302",
+      "name": "MT-302",
+      "threshold": 75
+    },
+    {
+      "code": "MT-321",
+      "name": "MT-321",
+      "threshold": 75
+    }
+  ],
+  "slots": [
+    {
+      "code": "MT-302",
+      "weekday": 2,
+      "start": "09:00",
+      "end": "09:55",
+      "room": "LT1-MET (Metallurgy)"
+    },
+    {
+      "code": "MT-321",
+      "weekday": 2,
+      "start": "10:00",
+      "end": "10:55",
+      "room": "LT1-MET (Metallurgy)"
+    },
+    {
+      "code": "MT-211",
+      "weekday": 2,
+      "start": "12:00",
+      "end": "12:55",
+      "room": "208 (Metallurgy)"
+    },
+    {
+      "code": "MT-221",
+      "weekday": 2,
+      "start": "13:30",
+      "end": "14:25",
+      "room": "LT1.1B (LT1)"
+    },
+    {
+      "code": "MT-301",
+      "weekday": 2,
+      "start": "14:30",
+      "end": "15:25",
+      "room": "LT1-MET (Metallurgy)"
+    },
+    {
+      "code": "MT-302",
+      "weekday": 3,
+      "start": "09:00",
+      "end": "09:55",
+      "room": "LT1-MET (Metallurgy)"
+    },
+    {
+      "code": "MT-321",
+      "weekday": 3,
+      "start": "10:00",
+      "end": "10:55",
+      "room": "LT1-MET (Metallurgy)"
+    },
+    {
+      "code": "MT-211",
+      "weekday": 3,
+      "start": "12:00",
+      "end": "12:55",
+      "room": "208 (Metallurgy)"
+    },
+    {
+      "code": "MT-221",
+      "weekday": 3,
+      "start": "13:30",
+      "end": "14:25",
+      "room": "LT1.1B (LT1)"
+    },
+    {
+      "code": "MT-301",
+      "weekday": 3,
+      "start": "14:30",
+      "end": "15:25",
+      "room": "LT1-MET (Metallurgy)"
+    },
+    {
+      "code": "MT-302",
+      "weekday": 5,
+      "start": "09:00",
+      "end": "09:55",
+      "room": "LT1-MET (Metallurgy)"
+    },
+    {
+      "code": "MT-321",
+      "weekday": 5,
+      "start": "10:00",
+      "end": "10:55",
+      "room": "LT1-MET (Metallurgy)"
+    },
+    {
+      "code": "MT-211",
+      "weekday": 5,
+      "start": "12:00",
+      "end": "12:55",
+      "room": "208 (Metallurgy)"
+    },
+    {
+      "code": "MT-221",
+      "weekday": 5,
+      "start": "13:30",
+      "end": "14:25",
+      "room": "LT1.1B (LT1)"
+    },
+    {
+      "code": "MT-301",
+      "weekday": 5,
+      "start": "14:30",
+      "end": "15:25",
+      "room": "LT1-MET (Metallurgy)"
+    }
+  ],
+  "start": "2027-01-05",
+  "end": "2027-04-30",
+  "calendarStatus": "verified_calendar",
+  "calendarSource": "https://iitbhu.ac.in/contents/institute/dean/doaa/doc/calendar_26-27_even.pdf",
+  "holidays": [
+    {
+      "date": "2027-01-15",
+      "label": "Kashiyatra - teaching suspended"
+    },
+    {
+      "date": "2027-01-26",
+      "label": "Republic Day"
+    },
+    {
+      "date": "2027-02-11",
+      "label": "Basant Panchami (Foundation Day) - 20 Feb follows Thursday timetable"
+    },
+    {
+      "date": "2027-02-22",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-23",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-24",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-25",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-26",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-02-27",
+      "label": "Mid-term exams (no classes per timetable maintainer)"
+    },
+    {
+      "date": "2027-03-05",
+      "label": "Technex - teaching suspended"
+    },
+    {
+      "date": "2027-03-10",
+      "label": "Id-ul-Fitr (subject to moon sighting, changes by institute notice)"
+    },
+    {
+      "date": "2027-03-20",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-21",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-22",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-23",
+      "label": "Intra-semester recess / Holi"
+    },
+    {
+      "date": "2027-03-24",
+      "label": "Intra-semester recess"
+    },
+    {
+      "date": "2027-03-26",
+      "label": "Good Friday"
+    },
+    {
+      "date": "2027-04-15",
+      "label": "Ram Navami"
+    },
+    {
+      "date": "2027-04-19",
+      "label": "Mahavir Jayanti"
+    }
+  ]
+}
