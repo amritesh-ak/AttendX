@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "release": {
-    "version": "1.6.3",
-    "build": 19,
-    "url": "https://github.com/amritesh-ak/AttendX/releases/download/v1.6.3/AttendX.apk",
-    "notes": "Historical timetable corrections, improved attendance calendar and reliability improvements."
+    "version": "1.6.4",
+    "build": 20,
+    "url": "https://github.com/amritesh-ak/AttendX/releases/download/v1.6.4/AttendX.apk",
+    "notes": "Review your campus timetable before import. Uncheck extra department electives, then add missing open electives, weekly classes and lab slots after import."
   }
 }
