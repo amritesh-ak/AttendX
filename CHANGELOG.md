@@ -1,3 +1,10 @@
+# V1.6.5 - Daily attendance reminders
+
+- Remind students at 10 PM local time when a completed class is still unmarked. Clear the reminder once all pending classes are marked.
+- Keep upcoming class alerts independent of the daily reminder.
+- Link to the private bug report form from the app.
+- Validate release downloads and check the published timetable catalog in GitHub Actions.
+
 # V1.6.4 - Campus timetable review
 
 - Show a checklist after a successful campus fetch or a confirmed saved copy.

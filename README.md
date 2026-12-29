@@ -2,15 +2,15 @@
   <img src="docs/branding/attendx-logo.svg" width="76" alt="AttendX logo" />
   <h1>AttendX</h1>
   <p><strong>Track attendance offline. See what missing your next class would mean.</strong></p>
-  <p><a href="https://github.com/amritesh-ak/AttendX/releases/download/v1.6.4/AttendX.apk"><strong>Download AttendX.apk</strong></a> · <a href="https://github.com/amritesh-ak/AttendX/releases/tag/v1.6.4">v1.6.4 beta</a> · Android 7.0+ · No account required</p>
-  <p><a href="#student-guide">Set up a semester</a> · <a href="#missing-timetable">Missing timetable?</a> · <a href="#engineering-tour">Engineering tour</a> · <a href="#build-from-source">Run locally</a></p>
+  <p><a href="https://github.com/amritesh-ak/AttendX/releases/download/v1.6.5/AttendX.apk"><strong>Download AttendX.apk</strong></a> · <a href="https://github.com/amritesh-ak/AttendX/releases/tag/v1.6.5">v1.6.5 stable</a> · Android 7.0+ · No account required</p>
+  <p><a href="https://attendx-web.pages.dev/">Website</a> · <a href="#student-guide">Set up a semester</a> · <a href="#missing-timetable">Missing timetable?</a> · <a href="#engineering-tour">Engineering tour</a> · <a href="#build-from-source">Run locally</a></p>
 </div>
 
 AttendX turns a weekly timetable into a daily attendance register. Mark a class present, absent or cancelled, add an extra session, and see how the change affects each subject. It is an independent student project built for IIT (BHU) Varanasi.
 
 **Can I miss the next class?** Suppose you’ve attended 16 of 20 classes and need 75%. You can miss **one** right now. If ten classes remain, you can miss **three in total** by attending the other seven. [See how cancellations change the answer](#attendance-math).
 
-**Built with** Flutter, Dart, Riverpod, Drift (SQLite) and Kotlin. [108 Flutter tests passed for v1.6.4](#verification) · [Architecture](docs/ARCHITECTURE.md)
+**Built with** Flutter, Dart, Riverpod, Drift (SQLite) and Kotlin. [110 Flutter tests passed for v1.6.5](#verification) · [Architecture](docs/ARCHITECTURE.md)
 
 <!-- PORTFOLIO_GALLERY_START -->
 ## Screenshots
@@ -27,7 +27,7 @@ AttendX turns a weekly timetable into a daily attendance register. Mark a class 
 
 ## Student guide
 
-Install the [signed Android APK](https://github.com/amritesh-ak/AttendX/releases/download/v1.6.4/AttendX.apk) from [GitHub Releases](https://github.com/amritesh-ak/AttendX/releases/tag/v1.6.4). Android may ask you to allow installation from your browser. **Updating?** Export a backup first, then install over the existing app without uninstalling it. You can also use **Settings → About → Check for updates**.
+Install the [signed Android APK](https://github.com/amritesh-ak/AttendX/releases/download/v1.6.5/AttendX.apk) from [GitHub Releases](https://github.com/amritesh-ak/AttendX/releases/tag/v1.6.5). Android may ask you to allow installation from your browser. **Updating?** Export a backup first, then install over the existing app without uninstalling it. You can also use **Settings → About → Check for updates**.
 
 ### Import your timetable
 
@@ -51,7 +51,13 @@ Campus entries labelled **No labs** leave out lab sessions. Check open electives
 | You have a compatible AttendX timetable JSON | Choose **Import JSON file** and check the schedule before creating the semester. |
 | The catalog is offline | If offered, choose **Review saved timetable** and check its age. Otherwise retry when connected or use manual setup. |
 
+[Request a missing timetable](https://attendx-web.pages.dev/contact#timetable) with your department, year, semester and section.
+
 **Just exploring?** Select **Mining Engineering (Practice - NOT OFFICIAL) → Year 3 → Semester 5**, or import the [practice JSON](https://raw.githubusercontent.com/amritesh-ak/AttendX/timetable/timetables/practice/mining-sem5.json). Use this fictional semester for a demo only.
+
+### Finish the day
+
+Open AttendX once after updating and allow Android notifications. At **10 PM local time**, AttendX reminds you once if any of today’s completed classes are still unmarked. Review them on **Home**. The reminder clears when you finish marking them. Upcoming class alerts have their own switch.
 
 **Privacy and limits.** Attendance stays on your device. Catalog downloads and update checks use the network. Keep exported backups private. Android battery settings can affect reminders. Check your records and attendance requirements with your instructor. AttendX is independent of the institute's official attendance system.
 
@@ -84,8 +90,8 @@ The [2026–27 even semester catalog snapshot](https://github.com/amritesh-ak/At
 
 ### Verification
 
-- **[v1.6.4 beta, build 20](https://github.com/amritesh-ak/AttendX/releases/tag/v1.6.4)** passed 108 Flutter tests. The signed APK was checked for package identity, signing certificate and three Android ABIs. The campus review flow was also tested on a physical phone.
-- **[GitHub Actions](.github/workflows/attendx-ci.yml)** runs static analysis, Flutter and Python tests, catalog validation and a debug APK build. [View the passing run for the v1.6.4 source](https://github.com/amritesh-ak/AttendX/actions/runs/52259077737).
+- **[v1.6.5 stable, build 21](https://github.com/amritesh-ak/AttendX/releases/tag/v1.6.5)** passed 110 Flutter tests. The signed APK was checked for package identity, signing certificate and three Android ABIs. On a physical phone, the 10 PM reminder appeared for an unmarked class and cleared after attendance was recorded.
+- **[GitHub Actions](.github/workflows/attendx-ci.yml)** runs static analysis, Flutter and Python tests, catalog validation and a debug APK build. [View the passing run for the v1.6.5 source](https://github.com/amritesh-ak/AttendX/actions/runs/52597938001).
 - **[Earlier device measurements](docs/RELEASE_EVIDENCE.md)** for v1.6.3 averaged 369.8 ms across five cold Android activity launches on one phone. This measures activity launch time only. See the report for test conditions and upgrade checks.
 
 [Engineering notes](docs/ENGINEERING.md) · [Catalog publishing](catalog/README.md) · [Release process](tools/final_release/README.md) · [Changelog](CHANGELOG.md)
@@ -106,4 +112,4 @@ flutter run
 
 For a focused review, run `flutter test test/v1_budget_test.dart` or `flutter test test/catalog_reminder_test.dart`. If you change the Drift schema, regenerate the bindings with `dart run build_runner build --delete-conflicting-outputs`.
 
-[Report an issue](https://github.com/amritesh-ak/AttendX/issues) with the app version, Android version and steps to reproduce. Remove personal records from screenshots and keep backup files private.
+[Report a bug privately](https://attendx-web.pages.dev/contact#bug) with the app version, Android version and steps to reproduce. Remove personal records from screenshots and keep backup files private.
