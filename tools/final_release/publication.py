@@ -61,6 +61,7 @@ def validate_manifest(value):
     require(isinstance(version,str) and VERSION.fullmatch(version) and type(build) is int and 1 <= build <= 2100000000, 'Invalid release version/build.')
     require(isinstance(notes,str) and len(notes.encode('utf-16-le'))//2 <= 4000, 'Invalid release notes.')
     require(isinstance(url,str) and url.startswith(RELEASE_BASE), 'Untrusted asset URL.')
+    require(url == f"{RELEASE_BASE}v{version}/AttendX.apk", "Update URL must match release tag and filename.")
     uri = urlparse(url)
     require(uri.netloc == 'github.com' and not uri.query and not uri.fragment and re.fullmatch(r'[^/]+/[^/]+\.apk', url[len(RELEASE_BASE):]), 'Invalid asset URL.')
 

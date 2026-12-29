@@ -8,6 +8,9 @@ DateTime _at(String day, int minute) {
   return DateTime(date.year, date.month, date.day, minute ~/ 60, minute % 60);
 }
 
+// Fixed product schedule, evaluated in device wall time even when offline.
+const dailyCheckMinute = 22 * 60;
+
 /// A local notification queue. No database writes are made by Android alarms.
 /// Pre-class advice is a conservative bound from the last recorded snapshot.
 String reminderPlan(SemesterSnapshot? data, DateTime now) {
@@ -20,22 +23,18 @@ String reminderPlan(SemesterSnapshot? data, DateTime now) {
   for (final l in futureClasses(data, now, term.endDay)) {
     planned[l.key] = l;
   }
-  final dailyEnd = <String, int>{};
-  final pending = <String, int>{};
-  void day(String d, int end, bool unmarked) {
-    if (d.compareTo(dayKey(now)) < 0) {
-      return;
-    }
-    if (end > (dailyEnd[d] ?? -1)) {
-      dailyEnd[d] = end;
-    }
-    if (unmarked) {
-      pending[d] = (pending[d] ?? 0) + 1;
+  final pending = <String>{};
+  void include(String date, int end) {
+    if (date.compareTo(dayKey(now)) >= 0 &&
+        date.compareTo(term.startDay) >= 0 &&
+        date.compareTo(term.endDay) <= 0 &&
+        end <= dailyCheckMinute) {
+      pending.add(date);
     }
   }
 
-  for (final row in data.lectures.where((l) => l.status != 'cancelled')) {
-    day(row.day, row.endMinute, row.status == 'pending');
+  for (final row in data.lectures.where((l) => l.status == 'pending')) {
+    include(row.day, row.endMinute);
   }
   final rowKeys = data.lectures
       .map((l) => '${l.subjectId}/${l.day}/${l.startMinute}/${l.endMinute}')
@@ -56,7 +55,7 @@ String reminderPlan(SemesterSnapshot? data, DateTime now) {
   DateTime? previousStart;
   for (final l in classes) {
     if (!rowKeys.contains(l.key)) {
-      day(l.day, l.end, true);
+      include(l.day, l.end);
     }
     final subject = subjects[l.subjectId]!;
     final starts = _at(l.day, l.start);
@@ -98,21 +97,20 @@ String reminderPlan(SemesterSnapshot? data, DateTime now) {
           '${timeLabel(l.start)}${l.room.isEmpty ? '' : ' · ${l.room}'} · ${budget.percentage == null ? 'N/A' : '${budget.percentage!.toStringAsFixed(1)}%'} last recorded. ${safe ? 'Safe in last saved calculation; verify before bunking.' : 'Check bunk safety in AttendX.'}',
     });
   }
-  for (final entry in pending.entries) {
-    final end = _at(entry.key, dailyEnd[entry.key]!);
-    final expiry = addDay(parseDay(entry.key));
-    if (!expiry.isAfter(now)) {
-      continue;
-    }
+  for (final date in pending) {
+    final at = _at(date, dailyCheckMinute);
+    final expiry = addDay(parseDay(date));
+    if (!expiry.isAfter(now)) continue;
     events.add({
-      'id': '${term.id}/daily/${entry.key}',
-      'at': end.millisecondsSinceEpoch,
+      'id': '${term.id}/daily/$date',
+      'at': at.millisecondsSinceEpoch,
       'expires': expiry.millisecondsSinceEpoch,
-      'day': entry.key,
-      'minute': dailyEnd[entry.key]!,
+      'day': date,
+      'minute': dailyCheckMinute,
       'kind': 'daily',
-      'title': 'Attendance check',
-      'body': 'Review any unmarked classes from ${entry.key}.',
+      'title': 'Mark today’s attendance',
+      'body':
+          'You still have unmarked classes today. Tap to review them in AttendX.',
     });
   }
   for (final subject in data.subjects) {

@@ -7,6 +7,7 @@ import '../core/import_data.dart';
 import '../core/providers.dart';
 import 'catalog_picker.dart';
 import 'catalog_reminder.dart';
+import '../core/reminders.dart' show dailyCheckMinute;
 import '../core/smart_advice.dart';
 import 'smart_widgets.dart';
 import 'earlier_attendance.dart';
@@ -161,6 +162,9 @@ class HomeScreen extends ConsumerWidget {
               .toList();
           final startedPending = pendingToday
               .where((l) => hasStarted(l.day, l.startMinute, now))
+              .toList();
+          final nightlyPending = pendingToday
+              .where((l) => l.endMinute <= dailyCheckMinute)
               .toList();
           final upcoming = todays
               .where(
@@ -364,6 +368,19 @@ class HomeScreen extends ConsumerWidget {
                     subtitle:
                         '${todays.length} scheduled · ${pendingToday.length} unmarked',
                   ),
+                  if (now.hour * 60 + now.minute >= dailyCheckMinute &&
+                      nightlyPending.isNotEmpty)
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.nightlight_outlined),
+                        title: const Text('Finish today’s attendance'),
+                        subtitle: Text(
+                          '${nightlyPending.length} unmarked · Tap to review',
+                        ),
+                        onTap: () =>
+                            selectToday(context, ref, nightlyPending, subjects),
+                      ),
+                    ),
                   if (todays.isNotEmpty &&
                       pendingToday.isEmpty &&
                       upcoming.isEmpty)

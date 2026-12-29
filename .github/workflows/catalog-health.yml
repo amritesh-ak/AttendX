@@ -1,0 +1,22 @@
+name: Published timetable and update check
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * 1'
+permissions:
+  contents: read
+jobs:
+  channel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: timetable
+          path: .published-timetable
+          persist-credentials: false
+      - run: python3 tools/validate_catalog.py --publication .published-timetable
+      - run: python3 tools/final_release/audit_channel.py .published-timetable/app-update.json

@@ -444,15 +444,12 @@ class _DataSettingsState extends ConsumerState<DataSettingsScreen> {
                           ),
                         ),
                       const Divider(height: 1),
-                      SwitchListTile(
-                        title: const Text('Daily attendance'),
-                        subtitle: const Text(
-                          'After the last class, if unmarked',
+                      const ListTile(
+                        title: Text('Daily attendance · 10 PM'),
+                        subtitle: Text(
+                          'Once a day if a finished class is still unmarked. Uses your phone’s local time and Android notification permission.',
                         ),
-                        value: options.enabled(2),
-                        onChanged: _busy
-                            ? null
-                            : (value) => _change(options.toggle(2, value)),
+                        trailing: Icon(Icons.schedule_outlined),
                       ),
                       const Divider(height: 1),
                       SwitchListTile(

@@ -41,17 +41,8 @@ class AppRelease {
         notes.length > 4000) {
       throw const FormatException('Invalid release fields.');
     }
-    final uri = Uri.tryParse(url);
-    if (uri == null ||
-        uri.scheme != 'https' ||
-        uri.host != 'github.com' ||
-        uri.hasPort ||
-        uri.userInfo.isNotEmpty ||
-        uri.hasQuery ||
-        uri.hasFragment ||
-        !uri.path.startsWith('/amritesh-ak/AttendX/releases/download/') ||
-        !uri.path.endsWith('.apk') ||
-        uri.pathSegments.length != 6) {
+    if (url !=
+        'https://github.com/amritesh-ak/AttendX/releases/download/v$version/AttendX.apk') {
       throw const FormatException('Untrusted update link.');
     }
     return AppRelease(version, build, url, notes);

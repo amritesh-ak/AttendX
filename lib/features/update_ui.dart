@@ -164,16 +164,20 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
         ListTile(
           leading: const Icon(Icons.bug_report_outlined),
           title: const Text('Report a bug'),
-          subtitle: const Text('Do not post private attendance records.'),
+          subtitle: const Text(
+            'Send a private report without attendance records.',
+          ),
           onTap: () async {
             try {
               await AttendXPlatform.openPublicLink(
-                'https://github.com/amritesh-ak/AttendX/issues',
+                'https://attendx-web.pages.dev/contact#bug',
               );
             } catch (_) {
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Could not open GitHub.')),
+                  const SnackBar(
+                    content: Text('Could not open the report form.'),
+                  ),
                 );
               }
             }

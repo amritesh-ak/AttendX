@@ -16,6 +16,25 @@ class MainActivity : FlutterActivity() {
     private var requestedMask = 0
     private var requestedLead = 10
 
+    private var dailyPending = false
+
+    // One contextual Android prompt after a semester has eligible classes.
+    // Never ask again automatically after dismissal or refusal.
+    private fun askForDailyPermission() {
+        if (!dailyPending || !hasWindowFocus() || isFinishing || isDestroyed ||
+            Build.VERSION.SDK_INT < 33 || permissionResult != null ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        val prefs = getSharedPreferences("attendx_reminder", MODE_PRIVATE)
+        if (prefs.getBoolean("asked", false)) return
+        prefs.edit().putBoolean("asked", true).apply()
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 8104)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) askForDailyPermission()
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "in.attendx.attendx/device")
@@ -52,8 +71,9 @@ class MainActivity : FlutterActivity() {
                         }
                         "openPublicLink" -> {
                             val url = android.net.Uri.parse(call.arguments as String)
-                            require(url.scheme == "https" && url.host == "github.com" && url.userInfo == null && url.port == -1 &&
-                                (url.path == "/amritesh-ak/AttendX/issues" || (url.path?.startsWith("/amritesh-ak/AttendX/releases/download/") == true && url.path?.endsWith(".apk") == true)))
+                            val report = url.toString() == "https://attendx-web.pages.dev/contact#bug"
+                            val release = Regex("""https://github[.]com/amritesh-ak/AttendX/releases/download/v[0-9]+[.][0-9]+[.][0-9]+/AttendX[.]apk""")
+                            require(report || release.matches(url.toString()))
                             startActivity(Intent(Intent.ACTION_VIEW, url)); result.success(null)
                         }
                         "reminderOptions" -> result.success(mapOf("mask" to AttendXReminder.mask(this), "lead" to AttendXReminder.lead(this)))
@@ -61,9 +81,10 @@ class MainActivity : FlutterActivity() {
                             val mask = call.argument<Int>("mask") ?: -1
                             val lead = call.argument<Int>("lead") ?: -1
                             if (mask !in 0..7 || lead !in listOf(5, 10, 15, 30)) { result.error("invalid", "Invalid reminder options.", null); return@setMethodCallHandler }
-                            if (mask != 0 && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                            if ((mask and 5 and AttendXReminder.mask(this).inv()) != 0 && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                                 if (permissionResult != null) { result.error("busy", "Permission request in progress.", null); return@setMethodCallHandler }
                                 requestedMask = mask; requestedLead = lead; permissionResult = result
+                                getSharedPreferences("attendx_reminder", MODE_PRIVATE).edit().putBoolean("asked", true).apply()
                                 requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 8103)
                             } else { AttendXReminder.set(this, mask, lead); result.success(true) }
                         }
@@ -97,7 +118,9 @@ class MainActivity : FlutterActivity() {
                         }
                         "testNotification" -> result.success(AttendXReminder.test(this))
                         "syncReminders" -> {
-                            AttendXReminder.sync(this, call.arguments as String); result.success(null)
+                            dailyPending = AttendXReminder.sync(this, call.arguments as String)
+                            askForDailyPermission()
+                            result.success(null)
                         }
                         else -> result.notImplemented()
                     }
@@ -153,6 +176,10 @@ class MainActivity : FlutterActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 8104) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) AttendXReminder.schedule(this)
+            return
+        }
         if (requestCode != 8103) return
         val callback = permissionResult ?: return
         permissionResult = null

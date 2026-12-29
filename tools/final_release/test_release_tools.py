@@ -40,6 +40,10 @@ class ReleaseToolsTest(unittest.TestCase):
         self.assertEqual(clean_catalog(self.root,data)['timetables'],[])
     def test_path_traversal_rejected(self):
         with self.assertRaises(ValueError): clean_catalog(self.root,{'version':1,'timetables':[{'branch':'Mining','semester':5,'url':BASE+'timetables/../mining.json'}]})
+    def test_asset_must_match_version(self):
+        value,_=report_release(self.report(),'QA')
+        value['release']['version']='1.9.0'
+        with self.assertRaises(ValueError): validate_manifest(value)
     def test_null_release_vs_missing(self):
         validate_manifest(self.empty)
         with self.assertRaises(ValueError): validate_manifest({'schema':1})

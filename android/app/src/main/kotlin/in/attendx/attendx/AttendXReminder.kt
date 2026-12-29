@@ -20,9 +20,12 @@ class AttendXReminder : BroadcastReceiver() {
         private const val CHANNEL = "attendx_attendance_v1"
         private const val ACTION = "in.attendx.attendx.REMIND"
         private fun prefs(c: Context) = c.getSharedPreferences("attendx_reminder", Context.MODE_PRIVATE)
-        fun mask(c: Context): Int = prefs(c).getInt("mask", if (prefs(c).getInt("minute", -1) >= 0) 7 else 0)
+        // Preserve pre-class and warning choices. Daily is a product schedule.
+        fun mask(c: Context): Int = prefs(c).getInt("mask", if (prefs(c).getInt("minute", -1) >= 0) 7 else 0) or 2
         fun lead(c: Context): Int = prefs(c).getInt("lead", 10)
         private fun enabled(c: Context, event: JSONObject): Boolean {
+            // On upgrade ignore legacy last-class alarms until the first plan sync.
+            if (event.optString("kind") == "daily" && event.optInt("minute", -1) != 1320) return false
             val flag = when (event.optString("kind")) { "pre" -> 1; "daily" -> 2; "low" -> 4; else -> 0 }
             return (mask(c) and flag) != 0
         }
@@ -41,12 +44,11 @@ class AttendXReminder : BroadcastReceiver() {
         } catch (_: Exception) { emptyList() }
         fun set(c: Context, mask: Int, lead: Int) {
             require(mask in 0..7 && lead in listOf(5, 10, 15, 30))
-            prefs(c).edit().putInt("mask", mask).putInt("lead", lead).apply()
+            prefs(c).edit().putInt("mask", mask or 2).putInt("lead", lead).apply()
             rows(c).filterNot { enabled(c, it) }.forEach { cancelNotice(c, it.optString("id")) }
-            if (mask == 0) (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancelAll()
             schedule(c)
         }
-        fun sync(c: Context, json: String) {
+        fun sync(c: Context, json: String): Boolean {
             require(json.length <= 2_000_000)
             val parsed = JSONArray(json)
             require(parsed.length() <= 5000)
@@ -58,6 +60,7 @@ class AttendXReminder : BroadcastReceiver() {
             delivered.removeAll { it.contains("/low/") && it !in nextIds }
             prefs(c).edit().putString("plan", json).putStringSet("sent", delivered).apply()
             schedule(c)
+            return nextIds.any { it.contains("/daily/") }
         }
         private fun sent(c: Context): MutableSet<String> = prefs(c).getStringSet("sent", emptySet())!!.toMutableSet()
         private fun notificationsAllowed(c: Context): Boolean {
@@ -108,10 +111,11 @@ class AttendXReminder : BroadcastReceiver() {
             val manager = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             val pi = alarm(c)
             manager.cancel(pi)
-            if (mask(c) == 0 || !notificationsAllowed(c)) return
+            if (!notificationsAllowed(c)) return
             val now = System.currentTimeMillis()
             val delivered = sent(c)
-            val events = rows(c).filter { enabled(c, it) && it.optLong("expires") > now && !delivered.contains(it.optString("id")) }
+            val events = rows(c).filter { enabled(c, it) && it.optLong("expires") > now && !delivered.contains(it.optString("id")) &&
+                (it.optString("kind") != "daily" || "day/" + it.optString("day") !in delivered) }
             val next = events.minOfOrNull { due(c, it) } ?: return
             manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, maxOf(next, now + 500), pi)
         }
@@ -122,7 +126,6 @@ class AttendXReminder : BroadcastReceiver() {
             rebase(context); return
         }
         if (intent.action != ACTION) { schedule(context); return }
-        if (mask(context) == 0) return
         val now = System.currentTimeMillis()
         val delivered = sent(context)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -134,19 +137,32 @@ class AttendXReminder : BroadcastReceiver() {
             }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             for (event in rows(context)) {
                 val id = event.optString("id")
-                if (!enabled(context, event) || due(context, event) > now || event.optLong("expires") <= now || !delivered.add(id)) continue
+                if (!enabled(context, event) || due(context, event) > now || event.optLong("expires") <= now || id in delivered) continue
+                val daily = event.optString("kind") == "daily"
+                // Do not send twice after a semester switch or a same-day resync.
+                val once = if (daily) "day/" + event.optString("day") else id
+                if (once in delivered) continue
                 val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, CHANNEL) else Notification.Builder(context)
                 builder.setSmallIcon(R.drawable.attendx_notification).setContentTitle(event.optString("title"))
                     .setContentText(event.optString("body")).setStyle(Notification.BigTextStyle().bigText(event.optString("body")))
                     .setContentIntent(open).setAutoCancel(true)
                 if (Build.VERSION.SDK_INT >= 26) builder.setTimeoutAfter(event.optLong("expires") - now)
-                manager.notify(id, 8204, builder.build())
+                try {
+                    manager.notify(id, 8204, builder.build())
+                    delivered.add(id)
+                    delivered.add(once)
+                } catch (_: SecurityException) {
+                    // Permission may have changed between the check and delivery.
+                    break
+                }
             }
         }
         // Blocked notifications are not recorded as delivered. Scheduling pauses until
         // the next sync or settings change, at which point unexpired notices can resume.
         // Retain delivered keys still in the queue; bound storage across semesters.
-        if (delivered.size > 10000) delivered.retainAll(rows(context).map { it.optString("id") }.toSet())
+        if (delivered.size > 10000) delivered.retainAll(rows(context).flatMap {
+            listOf(it.optString("id"), "day/" + it.optString("day"))
+        }.toSet())
         prefs(context).edit().putStringSet("sent", delivered).apply()
         schedule(context)
     }

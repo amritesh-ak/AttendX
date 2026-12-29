@@ -281,6 +281,16 @@ void main() {
       expect(AppRelease.parse('{"schema":1,"release":null}'), isNull);
       const good =
           '{"schema":1,"release":{"version":"1.7.0","build":17,"url":"https://github.com/amritesh-ak/AttendX/releases/download/v1.7.0/AttendX.apk","notes":"Fixes"}}';
+      for (final bad in [
+        'v1.6.4/AttendX.apk',
+        'v1.7.0/Other.apk',
+        'v1.7.0/AttendX.apk?foo=1',
+      ]) {
+        expect(
+          () => AppRelease.parse(good.replaceFirst('v1.7.0/AttendX.apk', bad)),
+          throwsFormatException,
+        );
+      }
       final r = AppRelease.parse(good)!;
       expect(
         AppUpdateResult(const InstalledApp('1.6.0', 16, false), r).available,

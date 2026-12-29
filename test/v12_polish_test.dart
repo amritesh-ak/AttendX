@@ -108,31 +108,61 @@ void main() {
       );
     },
   );
-  test(
-    'daily reminder uses last noncancelled lecture and disappears after marking',
-    () {
-      final data = snapshot([
-        lecture(1, 1, 540, 'pending'),
-        lecture(2, 2, 600, 'present'),
-        lecture(3, 1, 660, 'cancelled'),
-      ]);
-      final daily = events(data, now).singleWhere((e) => e['kind'] == 'daily');
-      expect(daily['at'], DateTime(2026, 12, 11, 11).millisecondsSinceEpoch);
+  test('daily reminder uses 10 PM local time and disappears after marking', () {
+    final data = snapshot([
+      lecture(1, 1, 540, 'pending'),
+      lecture(2, 2, 600, 'present'),
+      lecture(3, 1, 660, 'cancelled'),
+    ]);
+    final daily = events(data, now).singleWhere((e) => e['kind'] == 'daily');
+    expect(daily['at'], DateTime(2026, 12, 11, 22).millisecondsSinceEpoch);
+    expect(
+      events(
+        data,
+        now,
+      ).any((e) => (e['id'] as String).contains('/pre/1/2026-12-11/660/720')),
+      isFalse,
+    );
+    final allMarked = snapshot([
+      lecture(1, 1, 540, 'present'),
+      lecture(2, 2, 600, 'present'),
+      lecture(3, 1, 660, 'cancelled'),
+    ]);
+    expect(events(allMarked, now).any((e) => e['kind'] == 'daily'), isFalse);
+  });
+  test('one reminder for multiple pending rows, expires at local midnight', () {
+    final rows = snapshot([
+      lecture(1, 1, 540, 'pending'),
+      lecture(2, 2, 1260, 'pending'),
+    ]);
+    final check = events(rows, now).singleWhere((e) => e['kind'] == 'daily');
+    expect(check['minute'], 1320);
+    expect(check['expires'], DateTime(2026, 12, 12).millisecondsSinceEpoch);
+    expect(
+      events(
+        rows,
+        DateTime(2026, 12, 11, 22, 30),
+      ).singleWhere((e) => e['kind'] == 'daily')['id'],
+      check['id'],
+    );
+    expect(
+      events(rows, DateTime(2026, 12, 12)).where((e) => e['kind'] == 'daily'),
+      isEmpty,
+    );
+  });
+  test('no reminder for cancelled, absent, late-only or empty days', () {
+    for (final rows in <List<LectureRow>>[
+      [],
+      [lecture(1, 1, 540, 'cancelled')],
+      [lecture(1, 1, 540, 'absent')],
+      [lecture(1, 1, 1290, 'pending')],
+    ]) {
       expect(
-        events(
-          data,
-          now,
-        ).any((e) => (e['id'] as String).contains('/pre/1/2026-12-11/660/720')),
-        isFalse,
+        events(snapshot(rows), now).where((e) => e['kind'] == 'daily'),
+        isEmpty,
       );
-      final allMarked = snapshot([
-        lecture(1, 1, 540, 'present'),
-        lecture(2, 2, 600, 'present'),
-        lecture(3, 1, 660, 'cancelled'),
-      ]);
-      expect(events(allMarked, now).any((e) => e['kind'] == 'daily'), isFalse);
-    },
-  );
+    }
+  });
   test('budget cache changes when a planned present begins', () {
     final data = snapshot([lecture(1, 1, 540, 'present')]);
     expect(data.budget(subject, now).present, 16);
